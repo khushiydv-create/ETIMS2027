@@ -217,7 +217,7 @@ const upload = multer({
   }
 });
 
-// --- 4. EMAIL SENDER SETUP ---
+// --- 4. EMAIL SENDER SETUP (HTTPS APIs for Render Free + SMTP fallback) ---
 function createMailTransporter() {
   const user = (process.env.SMTP_USER || "").trim();
   const pass = (process.env.SMTP_PASS || "").trim();
@@ -234,13 +234,111 @@ function createMailTransporter() {
   });
 }
 
-async function sendConfirmationEmail(record) {
-  const transporter = createMailTransporter();
+function getActiveEmailMode() {
+  if ((process.env.BREVO_API_KEY || "").trim()) return "brevo";
+  if ((process.env.RESEND_API_KEY || "").trim()) return "resend";
+  if ((process.env.MAIL_WEBHOOK_URL || "").trim()) return "webhook";
+  if ((process.env.SMTP_USER || "").trim() && (process.env.SMTP_PASS || "").trim()) return "smtp";
+  return "preview-log";
+}
+
+async function sendPortalEmail({ to, subject, text, replyTo }) {
   const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
   const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
+  const brevoKey = (process.env.BREVO_API_KEY || "").trim();
+  const resendKey = (process.env.RESEND_API_KEY || "").trim();
+  const webhookUrl = (process.env.MAIL_WEBHOOK_URL || "").trim();
 
-  const mailOptions = {
+  if (brevoKey) {
+    const payload = {
+      sender: { name: fromName, email: fromEmail },
+      to: [{ email: to }],
+      subject,
+      textContent: text
+    };
+    if (replyTo) payload.replyTo = { email: replyTo };
+
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "accept": "application/json",
+        "content-type": "application/json",
+        "api-key": brevoKey
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000)
+    });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`Brevo API ${res.status}: ${errBody}`);
+    }
+    return { sent: true, mode: "brevo" };
+  }
+
+  if (resendKey) {
+    const payload = {
+      from: `${fromName} <${fromEmail}>`,
+      to: [to],
+      subject,
+      text
+    };
+    if (replyTo) payload.reply_to = replyTo;
+
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "authorization": `Bearer ${resendKey}`
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000)
+    });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`Resend API ${res.status}: ${errBody}`);
+    }
+    return { sent: true, mode: "resend" };
+  }
+
+  if (webhookUrl) {
+    const res = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        secret: (process.env.MAIL_WEBHOOK_SECRET || "").trim(),
+        to,
+        subject,
+        text,
+        replyTo: replyTo || "",
+        fromName
+      }),
+      signal: AbortSignal.timeout(15_000)
+    });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`Mail webhook ${res.status}: ${errBody}`);
+    }
+    return { sent: true, mode: "webhook" };
+  }
+
+  const transporter = createMailTransporter();
+  if (!transporter) {
+    console.log("Email transport not configured — preview only:", { to, subject });
+    return { sent: false, mode: "preview-log", error: "No email provider configured." };
+  }
+
+  await transporter.sendMail({
     from: `"${fromName}" <${fromEmail}>`,
+    to,
+    ...(replyTo ? { replyTo } : {}),
+    subject,
+    text
+  });
+  return { sent: true, mode: "smtp" };
+}
+
+async function sendConfirmationEmail(record) {
+  const result = await sendPortalEmail({
     to: record.author_email,
     subject: `ETIMS 2027 Submission Confirmation — ${record.submission_code}`,
     text: [
@@ -258,24 +356,22 @@ async function sendConfirmationEmail(record) {
       `Uploaded File   : ${record.file_original_name}`,
       `Submitted (UTC) : ${record.created_at}`
     ].join("\n")
-  };
-
-  if (!transporter) {
-    console.log("SMTP_USER or SMTP_PASS missing in .env — preview only:");
-    console.log({ from: mailOptions.from, to: mailOptions.to, subject: mailOptions.subject });
-    return { sent: false, mode: "preview-log" };
-  }
-
-  await transporter.sendMail(mailOptions);
-  console.log("Confirmation email sent to:", mailOptions.to);
-  return { sent: true, mode: "smtp" };
+  });
+  if (result.sent) console.log("Confirmation email sent to:", record.author_email);
+  return result;
 }
 
 // --- HEALTH CHECK ROUTE (for Render & keep-alive pings) ---
 app.get("/api/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
-    return res.json({ ok: true, status: "healthy", database: "postgresql" });
+    return res.json({
+      ok: true,
+      status: "healthy",
+      database: "postgresql",
+      emailMode: getActiveEmailMode(),
+      geminiEnabled: Boolean(geminiClient)
+    });
   } catch (err) {
     return res.status(503).json({ ok: false, status: "unhealthy", error: err.message });
   }
@@ -491,14 +587,7 @@ function generateOfficialRegistrationCode() {
 }
 
 async function sendPaymentSubmittedEmail(record) {
-  const transporter = createMailTransporter();
-  if (!transporter) return { sent: false, mode: "preview-log" };
-
-  const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
-  const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
-
-  await transporter.sendMail({
-    from: `"${fromName}" <${fromEmail}>`,
+  return sendPortalEmail({
     to: record.email,
     subject: `ETIMS 2027 Payment Under Verification — ${record.temp_ref_code}`,
     text: [
@@ -518,19 +607,10 @@ async function sendPaymentSubmittedEmail(record) {
       `Track your status anytime on the ETIMS 2027 Registration Portal using ${record.temp_ref_code}.`
     ].join("\n")
   });
-
-  return { sent: true, mode: "smtp" };
 }
 
 async function sendRegistrationConfirmedEmail(record) {
-  const transporter = createMailTransporter();
-  if (!transporter) return { sent: false, mode: "preview-log" };
-
-  const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
-  const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
-
-  await transporter.sendMail({
-    from: `"${fromName}" <${fromEmail}>`,
+  return sendPortalEmail({
     to: record.email,
     subject: `Registration Confirmed! Official ID: ${record.registration_code} — ETIMS 2027`,
     text: [
@@ -549,19 +629,10 @@ async function sendRegistrationConfirmedEmail(record) {
       `Conference Dates: July 23–24, 2027 | Venue: NSIT, Bihta, Patna`
     ].join("\n")
   });
-
-  return { sent: true, mode: "smtp" };
 }
 
 async function sendPaymentRejectedEmail(record) {
-  const transporter = createMailTransporter();
-  if (!transporter) return { sent: false, mode: "preview-log" };
-
-  const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
-  const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
-
-  await transporter.sendMail({
-    from: `"${fromName}" <${fromEmail}>`,
+  return sendPortalEmail({
     to: record.email,
     subject: `Registration Not Completed — Payment Not Received (${record.temp_ref_code})`,
     text: [
@@ -574,8 +645,6 @@ async function sendPaymentRejectedEmail(record) {
       `Please complete your payment and submit a valid 12-digit UTR number on the ETIMS 2027 Registration Portal to receive your Registration ID.`
     ].join("\n")
   });
-
-  return { sent: true, mode: "smtp" };
 }
 
 app.get("/api/registration-config", (req, res) => {
@@ -1023,7 +1092,7 @@ app.post("/api/chatbot", async (req, res) => {
   if (geminiClient) {
     try {
       const aiRes = await geminiClient.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim(),
         contents: message,
         config: {
           systemInstruction: ETIMS_CHATBOT_PROMPT,
@@ -1085,21 +1154,15 @@ app.post("/api/chatbot/escalate", async (req, res) => {
       [ticketCode, senderName, senderEmail, targetTeam, question]
     );
 
-    const notifyTo = (process.env.COMMITTEE_NOTIFY_EMAIL || process.env.SMTP_USER || "").trim();
-    const transporter = createMailTransporter();
-    const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
-    const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
+    const notifyTo = (process.env.COMMITTEE_NOTIFY_EMAIL || process.env.SMTP_USER || process.env.FROM_EMAIL || "").trim();
 
-    if (transporter && notifyTo) {
-      transporter
-        .sendMail({
-          from: `"${fromName}" <${fromEmail}>`,
-          to: notifyTo,
-          replyTo: senderEmail,
-          subject: `[ETIMS 2027 ${ticketCode}] ${targetTeam} — ${senderName}`,
-          text: `Ticket: ${ticketCode}\nTeam: ${targetTeam}\nFrom: ${senderName} (${senderEmail})\n\nQuestion:\n${question}`
-        })
-        .catch((err) => console.error("Committee email error:", err.message));
+    if (notifyTo) {
+      sendPortalEmail({
+        to: notifyTo,
+        replyTo: senderEmail,
+        subject: `[ETIMS 2027 ${ticketCode}] ${targetTeam} — ${senderName}`,
+        text: `Ticket: ${ticketCode}\nTeam: ${targetTeam}\nFrom: ${senderName} (${senderEmail})\n\nQuestion:\n${question}`
+      }).catch((err) => console.error("Committee email error:", err.message));
     }
 
     return res.json({
@@ -1158,25 +1221,22 @@ app.post("/api/admin/queries/:id/resolve", async (req, res) => {
 
     let emailSent = false;
     let emailError = "";
-    const transporter = createMailTransporter();
-    const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
-    const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
 
-    if (transporter && existing.sender_email) {
+    if (existing.sender_email) {
       try {
-        await transporter.sendMail({
-          from: `"${fromName}" <${fromEmail}>`,
+        const emailResult = await sendPortalEmail({
           to: existing.sender_email,
           subject: `[ETIMS 2027 ${existing.ticket_code}] Response from ${existing.target_team}`,
           text: `Hello ${existing.sender_name},\n\nYour ETIMS 2027 query (${existing.ticket_code}) regarding "${existing.question}" has been answered by ${existing.target_team}:\n\n${adminReply}\n\n— ETIMS 2027 Organizing Team (NSIT, Bihta, Patna)`
         });
-        emailSent = true;
+        emailSent = Boolean(emailResult.sent);
+        if (!emailSent) emailError = emailResult.error || "No email provider configured.";
       } catch (err) {
         emailError = err.message;
         console.error("Query reply email error:", err.message);
       }
     } else {
-      emailError = "SMTP_USER or SMTP_PASS is missing in .env";
+      emailError = "Sender email is missing on this query.";
     }
 
     return res.json({ ok: true, query: updated, emailSent, emailError });
