@@ -367,7 +367,7 @@ if (mainContentEl) {
           </div>
         `;
       } catch {
-        alert(`Cannot reach backend server at ${API_BASE}.`);
+        alert("Error: unable to send your question right now. Please try again.");
         btn.disabled = false;
         btn.textContent = "Submit Question";
       }

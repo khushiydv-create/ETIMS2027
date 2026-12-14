@@ -552,7 +552,7 @@
           }
         } catch {
           paperLookupStatus.style.color = "var(--err)";
-          paperLookupStatus.textContent = `Could not reach backend server at ${API_BASE}.`;
+          paperLookupStatus.textContent = "Error: could not verify Paper ID right now. Please try again.";
         }
       });
 
@@ -658,7 +658,7 @@ showEtimsToast("Please check your registered email to get the pay-reference numb
           paperLookupStatus.textContent = "Enter your Paper ID and click Verify ID to check against submitted papers.";
         } catch {
           regFeedback.style.color = "var(--err)";
-          regFeedback.textContent = `Failed to connect to backend server at ${API_BASE}.`;
+          regFeedback.textContent = "Error: failed to submit registration. Please try again.";
         } finally {
           submitRegBtn.disabled = false;
         }

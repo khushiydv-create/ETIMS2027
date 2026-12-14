@@ -707,7 +707,7 @@
         msg.textContent = `Loaded ${allRegistrations.length} registrations and ${allSubmissions.length} paper submissions.`;
       } catch {
         msg.style.color = "var(--red)";
-        msg.textContent = `Cannot connect to backend at ${API_BASE}.`;
+        msg.textContent = "Error: could not connect to backend server.";
       }
     }
 

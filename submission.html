@@ -269,24 +269,19 @@ const API_BASE =
             resultBox.style.color = "#ff5566";
             resultBox.textContent = data.error || "Submission failed.";
         } else {
-            resultBox.style.color = "#00ffcc";
-            resultBox.textContent = `Submitted successfully! ID: ${data.submissionCode} (${data.wordCount} words). Email status: ${data.emailStatus.mode}.`;
             form.reset();
             wordCountText.textContent = "Word count: 0 (Target: ~250–300 words)";
-
-            const resultBox = document.getElementById("submission-result");
-if (resultBox) {
-  resultBox.innerHTML = `
-    <div style="padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.08); color: #e0f2fe; margin-top: 14px;">
-      <strong>Paper Submitted — Please check your registered email!</strong><br />
-      Your Paper Submission ID has been sent to your registered email address.
-    </div>
-  `;
-}
+            resultBox.innerHTML = `
+              <div style="padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.08); color: #e0f2fe; margin-top: 14px;">
+                <strong>Paper Submitted — Please check your registered email!</strong><br />
+                Submission ID: <strong>${data.submissionCode}</strong> (${data.wordCount} words).<br />
+                Your Paper Submission ID has been sent to your registered email address.
+              </div>
+            `;
         }
     } catch (err) {
         resultBox.style.color = "#ff5566";
-        resultBox.textContent = `Cannot reach backend server at ${API_BASE}.`;
+        resultBox.textContent = "Error: something went wrong while submitting. Please try again.";
     } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Submit Paper";
