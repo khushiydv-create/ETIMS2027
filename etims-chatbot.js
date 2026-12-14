@@ -1,8 +1,11 @@
 (function () {
   // 
-const API_BASE = window.location.origin.startsWith("http")
-  ? window.location.origin
-  : "http://localhost:5000";
+const API_BASE =
+  typeof window.getEtimsApiBase === "function"
+    ? window.getEtimsApiBase()
+    : window.location.origin.startsWith("http")
+    ? window.location.origin
+    : "http://localhost:5000";
   let lastQuestion = "";
 
   const style = document.createElement("style");
@@ -364,7 +367,7 @@ if (mainContentEl) {
           </div>
         `;
       } catch {
-        alert("Cannot reach backend on http://localhost:5000.");
+        alert(`Cannot reach backend server at ${API_BASE}.`);
         btn.disabled = false;
         btn.textContent = "Submit Question";
       }

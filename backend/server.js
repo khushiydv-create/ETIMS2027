@@ -3,18 +3,40 @@ const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
 const path = require("path");
-const fs = require("fs");
-const Database = require("better-sqlite3");
+const { Pool } = require("pg");
 const nodemailer = require("nodemailer");
+const { GoogleGenAI } = require("@google/genai");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
-app.use(express.json());
-app.use(express.static(path.join(__dirname, "..")));
+// --- CORS & STATIC MIDDLEWARE ---
+const allowedOrigins = String(process.env.FRONTEND_ORIGINS || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
-//
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    }
+  })
+);
+app.use(express.json());
+
+// Never expose backend source, .env, or local files over HTTP
+app.use("/backend", (req, res) => {
+  return res.status(403).json({ ok: false, error: "Forbidden" });
+});
+
+if (process.env.SERVE_STATIC !== "false") {
+  app.use(express.static(path.join(__dirname, ".."), { dotfiles: "deny" }));
+}
+
 function isValidAdminKey(req) {
   const configuredKey = String(process.env.ADMIN_SECRET_KEY || "").trim();
   if (!configuredKey) return false;
@@ -22,62 +44,114 @@ function isValidAdminKey(req) {
   return providedKey.length > 0 && providedKey === configuredKey;
 }
 
-// --- 1. DATABASE SETUP (SQLite) ---
-const db = new Database(path.join(__dirname, "etims2027.db"));
+// --- 1. DATABASE SETUP (Neon PostgreSQL) ---
+const DATABASE_URL = String(process.env.DATABASE_URL || "").trim();
+if (!DATABASE_URL) {
+  console.error("FATAL: DATABASE_URL is missing. Set your Neon PostgreSQL connection string in .env.");
+  process.exit(1);
+}
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS submissions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    submission_code TEXT UNIQUE NOT NULL,
-    author_name TEXT NOT NULL,
-    author_email TEXT NOT NULL,
-    author_category TEXT NOT NULL,
-    co_authors TEXT,
-    track TEXT NOT NULL,
-    submission_type TEXT NOT NULL,
-    paper_title TEXT NOT NULL,
-    abstract TEXT NOT NULL,
-    word_count INTEGER NOT NULL,
-    file_original_name TEXT NOT NULL,
-    file_stored_name TEXT NOT NULL,
-    file_size_bytes INTEGER NOT NULL,
-    created_at TEXT NOT NULL
-  )
-`);
+const isLocalPg = /localhost|127\.0\.0\.1/i.test(DATABASE_URL);
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: isLocalPg ? false : { rejectUnauthorized: false }
+});
 
-const { GoogleGenAI } = require("@google/genai");
+async function initDatabase() {
+  await pool.query(`
+    CREATE SEQUENCE IF NOT EXISTS submission_code_seq START 1;
+
+    CREATE TABLE IF NOT EXISTS submissions (
+      id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      submission_code TEXT UNIQUE NOT NULL,
+      author_name TEXT NOT NULL,
+      author_email TEXT NOT NULL,
+      author_category TEXT NOT NULL,
+      co_authors TEXT,
+      track TEXT NOT NULL,
+      submission_type TEXT NOT NULL,
+      paper_title TEXT NOT NULL,
+      abstract TEXT NOT NULL,
+      word_count INTEGER NOT NULL,
+      file_original_name TEXT NOT NULL,
+      file_mime_type TEXT NOT NULL,
+      file_size_bytes INTEGER NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS submission_files (
+      submission_code TEXT PRIMARY KEY REFERENCES submissions(submission_code) ON DELETE CASCADE,
+      file_original_name TEXT NOT NULL,
+      file_mime_type TEXT NOT NULL,
+      file_data BYTEA NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS registrations (
+      id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      temp_ref_code TEXT UNIQUE NOT NULL,
+      registration_code TEXT UNIQUE,
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      institution TEXT NOT NULL,
+      department TEXT NOT NULL,
+      designation TEXT NOT NULL,
+      category_id TEXT NOT NULL,
+      category_label TEXT NOT NULL,
+      fee_tier TEXT NOT NULL,
+      amount_inr INTEGER NOT NULL,
+      has_submitted_paper TEXT NOT NULL,
+      submission_code TEXT REFERENCES submissions(submission_code) ON DELETE SET NULL,
+      paper_title TEXT,
+      payment_method TEXT NOT NULL,
+      payment_ref TEXT NOT NULL,
+      payment_status TEXT NOT NULL DEFAULT 'AWAITING_PAYMENT_VERIFICATION',
+      rejection_reason TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS committee_queries (
+      id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      ticket_code TEXT UNIQUE NOT NULL,
+      sender_name TEXT NOT NULL,
+      sender_email TEXT NOT NULL,
+      target_team TEXT NOT NULL,
+      question TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      admin_reply TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_logs (
+      id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      user_message TEXT NOT NULL,
+      bot_reply TEXT NOT NULL,
+      needs_committee BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  // Keep submission_code_seq ahead of any existing rows
+  await pool.query(`
+    SELECT setval(
+      'submission_code_seq',
+      GREATEST(COALESCE((SELECT MAX(id) FROM submissions), 0), 1),
+      COALESCE((SELECT MAX(id) FROM submissions), 0) > 0
+    );
+  `);
+}
+
+// --- GEMINI AI CHATBOT SETUP ---
 const geminiClient = process.env.GEMINI_API_KEY
   ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   : null;
 
-const chatbotDb = new Database(path.join(__dirname, "etims_chatbot.db"));
-chatbotDb.exec(`
-  CREATE TABLE IF NOT EXISTS committee_queries (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ticket_code TEXT UNIQUE NOT NULL,
-    sender_name TEXT NOT NULL,
-    sender_email TEXT NOT NULL,
-    target_team TEXT NOT NULL,
-    question TEXT NOT NULL,
-    status TEXT DEFAULT 'OPEN',
-    admin_reply TEXT,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS chat_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_message TEXT NOT NULL,
-    bot_reply TEXT NOT NULL,
-    needs_committee INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-  );
-`);
-
-function logChatTurn(userMessage, botReply, needsCommittee) {
+async function logChatTurn(userMessage, botReply, needsCommittee) {
   try {
-    chatbotDb
-      .prepare("INSERT INTO chat_logs (user_message, bot_reply, needs_committee) VALUES (?, ?, ?)")
-      .run(userMessage, botReply, needsCommittee ? 1 : 0);
+    await pool.query(
+      "INSERT INTO chat_logs (user_message, bot_reply, needs_committee) VALUES ($1, $2, $3)",
+      [userMessage, botReply, Boolean(needsCommittee)]
+    );
   } catch (err) {
     console.error("Chat log error:", err.message);
   }
@@ -124,32 +198,15 @@ const ALLOWED_TRACKS = [
   "Track 8: Humanities and Library Science"
 ];
 
-// --- 3. FILE UPLOAD SETUP (.pdf & .docx ONLY, MAX 15 MB) ---
-const uploadDir = path.join(__dirname, "uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
+// --- 3. FILE UPLOAD SETUP (Memory Storage -> Neon BYTEA, .pdf & .docx ONLY, MAX 15 MB) ---
 const ALLOWED_EXTS = new Set([".pdf", ".docx"]);
 const ALLOWED_MIMES = new Set([
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 ]);
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const safeBase = path
-      .basename(file.originalname, ext)
-      .replace(/[^a-zA-Z0-9_-]/g, "_")
-      .slice(0, 40);
-    cb(null, `${Date.now()}_${safeBase}${ext}`);
-  }
-});
-
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
@@ -214,6 +271,15 @@ async function sendConfirmationEmail(record) {
   return { sent: true, mode: "smtp" };
 }
 
+// --- HEALTH CHECK ROUTE (for Render & keep-alive pings) ---
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    return res.json({ ok: true, status: "healthy", database: "postgresql" });
+  } catch (err) {
+    return res.status(503).json({ ok: false, status: "unhealthy", error: err.message });
+  }
+});
 
 // --- 5. SUBMISSION ROUTE ---
 app.post("/api/submissions", (req, res) => {
@@ -222,11 +288,8 @@ app.post("/api/submissions", (req, res) => {
       return res.status(400).json({ error: err.message || "File upload failed." });
     }
 
-    const cleanupFile = () => {
-      if (req.file && fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
-      }
-    };
+    const client = await pool.connect();
+    let inTransaction = false;
 
     try {
       const {
@@ -242,43 +305,35 @@ app.post("/api/submissions", (req, res) => {
 
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!authorName || !authorName.trim()) {
-        cleanupFile();
         return res.status(400).json({ error: "Author name is required." });
       }
       if (!authorEmail || !emailRegex.test(authorEmail.trim())) {
-        cleanupFile();
         return res.status(400).json({ error: "Please enter a valid email address." });
       }
       if (!ALLOWED_CATEGORIES.includes(authorCategory)) {
-        cleanupFile();
         return res.status(400).json({ error: "Please select a valid author category." });
       }
       if (!ALLOWED_TRACKS.includes(track)) {
-        cleanupFile();
         return res.status(400).json({ error: "Please select a valid conference track." });
       }
       if (!ALLOWED_SUBMISSION_TYPES.includes(submissionType)) {
-        cleanupFile();
         return res.status(400).json({ error: "Please select a valid submission type." });
       }
       if (!paperTitle || paperTitle.trim().length < 5) {
-        cleanupFile();
         return res.status(400).json({ error: "Paper title must be at least 5 characters." });
       }
       if (!abstract || !abstract.trim()) {
-        cleanupFile();
         return res.status(400).json({ error: "Abstract is required." });
       }
 
       const wordCount = abstract.trim().split(/\s+/).filter(Boolean).length;
       if (wordCount < 150 || wordCount > 350) {
-        cleanupFile();
         return res.status(400).json({
           error: `Abstract word count is ${wordCount}. Please keep it around 250–300 words (allowed range: 150–350 words).`
         });
       }
 
-      if (!req.file) {
+      if (!req.file || !req.file.buffer) {
         return res.status(400).json({ error: "Please attach a .pdf or .docx paper file." });
       }
 
@@ -288,39 +343,56 @@ app.post("/api/submissions", (req, res) => {
         .filter(Boolean)
         .join(", ");
 
-      const countRow = db.prepare("SELECT COUNT(*) AS total FROM submissions").get();
-      const submissionCode = `ETIMS27-${String(countRow.total + 1).padStart(4, "0")}`;
+      await client.query("BEGIN");
+      inTransaction = true;
+
+      const seqRes = await client.query("SELECT nextval('submission_code_seq') AS seq");
+      const submissionCode = `ETIMS27-${String(seqRes.rows[0].seq).padStart(4, "0")}`;
       const createdAt = new Date().toISOString();
 
-      const record = {
-        submission_code: submissionCode,
-        author_name: authorName.trim(),
-        author_email: authorEmail.trim().toLowerCase(),
-        author_category: authorCategory,
-        co_authors: formattedCoAuthors,
-        track,
-        submission_type: submissionType,
-        paper_title: paperTitle.trim(),
-        abstract: abstract.trim(),
-        word_count: wordCount,
-        file_original_name: req.file.originalname,
-        file_stored_name: req.file.filename,
-        file_size_bytes: req.file.size,
-        created_at: createdAt
-      };
-
-      db.prepare(`
+      const insertSub = await client.query(
+        `
         INSERT INTO submissions (
           submission_code, author_name, author_email, author_category, co_authors,
           track, submission_type, paper_title, abstract, word_count,
-          file_original_name, file_stored_name, file_size_bytes, created_at
+          file_original_name, file_mime_type, file_size_bytes, created_at
         ) VALUES (
-          @submission_code, @author_name, @author_email, @author_category, @co_authors,
-          @track, @submission_type, @paper_title, @abstract, @word_count,
-          @file_original_name, @file_stored_name, @file_size_bytes, @created_at
+          $1, $2, $3, $4, $5,
+          $6, $7, $8, $9, $10,
+          $11, $12, $13, $14
         )
-      `).run(record);
+        RETURNING *
+        `,
+        [
+          submissionCode,
+          authorName.trim(),
+          authorEmail.trim().toLowerCase(),
+          authorCategory,
+          formattedCoAuthors,
+          track,
+          submissionType,
+          paperTitle.trim(),
+          abstract.trim(),
+          wordCount,
+          req.file.originalname,
+          req.file.mimetype,
+          req.file.size,
+          createdAt
+        ]
+      );
 
+      await client.query(
+        `
+        INSERT INTO submission_files (submission_code, file_original_name, file_mime_type, file_data)
+        VALUES ($1, $2, $3, $4)
+        `,
+        [submissionCode, req.file.originalname, req.file.mimetype, req.file.buffer]
+      );
+
+      await client.query("COMMIT");
+      inTransaction = false;
+
+      const record = insertSub.rows[0];
       let emailResult = { sent: false, mode: "skipped" };
       try {
         emailResult = await sendConfirmationEmail(record);
@@ -334,47 +406,22 @@ app.post("/api/submissions", (req, res) => {
         wordCount: record.word_count,
         emailStatus: emailResult
       });
-    } catch (err) {
-      cleanupFile();
-      console.error("Database/server error:", err);
+    } catch (dbErr) {
+      if (inTransaction) {
+        await client.query("ROLLBACK").catch(() => {});
+      }
+      console.error("Database/server error:", dbErr);
       return res.status(500).json({ error: "Failed to save submission on server." });
+    } finally {
+      client.release();
     }
   });
 });
 
 // ============================================================================
-// ETIMS 2027 — REGISTRATION & PAYMENT MODULE (LINKED TO SUBMISSIONS DB)
+// ETIMS 2027 — REGISTRATION & PAYMENT MODULE (LINKED TO SUBMISSIONS TABLE)
 // ============================================================================
 
-// 1. Create Registrations Table (registration_code stays NULL until verified)
-db.exec(`
-  CREATE TABLE IF NOT EXISTS registrations (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    temp_ref_code TEXT UNIQUE NOT NULL,
-    registration_code TEXT UNIQUE,
-    full_name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    institution TEXT NOT NULL,
-    department TEXT NOT NULL,
-    designation TEXT NOT NULL,
-    category_id TEXT NOT NULL,
-    category_label TEXT NOT NULL,
-    fee_tier TEXT NOT NULL,
-    amount_inr INTEGER NOT NULL,
-    has_submitted_paper TEXT NOT NULL,
-    submission_code TEXT,
-    paper_title TEXT,
-    payment_method TEXT NOT NULL,
-    payment_ref TEXT NOT NULL,
-    payment_status TEXT NOT NULL DEFAULT 'AWAITING_PAYMENT_VERIFICATION',
-    rejection_reason TEXT,
-    created_at TEXT NOT NULL,
-    FOREIGN KEY (submission_code) REFERENCES submissions(submission_code)
-  )
-`);
-
-// 2. Registration Categories & Fee Slabs (INR)
 const REGISTRATION_CATEGORIES = {
   // TODO: REMOVE AFTER TESTING
   TEST_1RS: {
@@ -415,7 +462,6 @@ const REGISTRATION_CATEGORIES = {
   }
 };
 
-// 3. Automatic Deadline Checker (Early Bird: 20 June 2027 | Final: 10 July 2027)
 function getRegistrationWindow() {
   const earlyDeadline = new Date(
     (process.env.EARLY_BIRD_DEADLINE || "2027-06-20T23:59:59+05:30").trim()
@@ -444,7 +490,6 @@ function generateOfficialRegistrationCode() {
   return `ETIMS27-REG-${rand}`;
 }
 
-// 4. Email Helpers (Pending / Confirmed / Rejected)
 async function sendPaymentSubmittedEmail(record) {
   const transporter = createMailTransporter();
   if (!transporter) return { sent: false, mode: "preview-log" };
@@ -533,7 +578,6 @@ async function sendPaymentRejectedEmail(record) {
   return { sent: true, mode: "smtp" };
 }
 
-// 5. Registration Config, Paper Lookup, Submit, Status & Admin Verify/Reject Routes
 app.get("/api/registration-config", (req, res) => {
   const regWindow = getRegistrationWindow();
   const upiId = (process.env.CONFERENCE_UPI_ID || "khushiydv43@oksbi").trim();
@@ -556,42 +600,53 @@ app.get("/api/registration-config", (req, res) => {
   });
 });
 
-app.get("/api/submissions/lookup/:code", (req, res) => {
-  const code = String(req.params.code || "").trim().toUpperCase();
-  if (!code) {
-    return res.status(400).json({ ok: false, error: "Please enter a Paper ID." });
+app.get("/api/submissions/lookup/:code", async (req, res) => {
+  try {
+    const code = String(req.params.code || "").trim().toUpperCase();
+    if (!code) {
+      return res.status(400).json({ ok: false, error: "Please enter a Paper ID." });
+    }
+
+    const result = await pool.query(
+      "SELECT submission_code, paper_title, author_name, track FROM submissions WHERE UPPER(submission_code) = $1",
+      [code]
+    );
+    const paper = result.rows[0];
+
+    if (!paper) {
+      return res.status(404).json({
+        ok: false,
+        error: "Paper ID not found in ETIMS 2027 submissions. Check the ID sent to your email."
+      });
+    }
+
+    return res.json({ ok: true, paper });
+  } catch (err) {
+    console.error("Submission lookup error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to verify Paper ID." });
   }
-
-  const paper = db
-    .prepare(
-      "SELECT submission_code, paper_title, author_name, track FROM submissions WHERE UPPER(submission_code) = ?"
-    )
-    .get(code);
-
-  if (!paper) {
-    return res.status(404).json({
-      ok: false,
-      error: "Paper ID not found in ETIMS 2027 submissions. Check the ID sent to your email."
-    });
-  }
-
-  return res.json({ ok: true, paper });
 });
 
-// --- ORGANIZER DASHBOARD DATA (View all submissions & registrations) ---
-app.get("/api/admin/overview", (req, res) => {
- if (!isValidAdminKey(req)) {
-  return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
-}
+app.get("/api/admin/overview", async (req, res) => {
+  if (!isValidAdminKey(req)) {
+    return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
+  }
 
-  const registrations = db
-    .prepare("SELECT * FROM registrations ORDER BY id DESC")
-    .all();
-  const submissions = db
-    .prepare("SELECT * FROM submissions ORDER BY id DESC")
-    .all();
+  try {
+    const [regRes, subRes] = await Promise.all([
+      pool.query("SELECT * FROM registrations ORDER BY id DESC"),
+      pool.query("SELECT * FROM submissions ORDER BY id DESC")
+    ]);
 
-  return res.json({ ok: true, registrations, submissions });
+    return res.json({
+      ok: true,
+      registrations: regRes.rows,
+      submissions: subRes.rows
+    });
+  } catch (err) {
+    console.error("Admin overview error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to fetch database overview." });
+  }
 });
 
 app.post("/api/registrations", async (req, res) => {
@@ -640,13 +695,12 @@ app.post("/api/registrations", async (req, res) => {
       });
     }
 
-    const duplicateUtr = db
-      .prepare(
-        "SELECT temp_ref_code FROM registrations WHERE UPPER(payment_ref) = ? AND payment_status != 'REJECTED_UNPAID'"
-      )
-      .get(paymentRef.toUpperCase());
+    const duplicateUtr = await pool.query(
+      "SELECT temp_ref_code FROM registrations WHERE UPPER(payment_ref) = $1 AND payment_status != 'REJECTED_UNPAID'",
+      [paymentRef.toUpperCase()]
+    );
 
-    if (duplicateUtr) {
+    if (duplicateUtr.rows.length > 0) {
       return res.status(409).json({
         ok: false,
         error: "This UTR / Transaction Reference has already been submitted."
@@ -664,9 +718,11 @@ app.post("/api/registrations", async (req, res) => {
         });
       }
 
-      const existingPaper = db
-        .prepare("SELECT submission_code FROM submissions WHERE UPPER(submission_code) = ?")
-        .get(submissionCode);
+      const existingPaperRes = await pool.query(
+        "SELECT submission_code FROM submissions WHERE UPPER(submission_code) = $1",
+        [submissionCode]
+      );
+      const existingPaper = existingPaperRes.rows[0];
 
       if (!existingPaper) {
         return res.status(404).json({
@@ -684,35 +740,39 @@ app.post("/api/registrations", async (req, res) => {
     const tempRefCode = generateTempRefCode();
     const createdAt = new Date().toISOString();
 
-    const info = db.prepare(`
+    const insertRes = await pool.query(
+      `
       INSERT INTO registrations (
         temp_ref_code, registration_code, full_name, email, phone, institution, department,
         designation, category_id, category_label, fee_tier, amount_inr,
         has_submitted_paper, submission_code, paper_title,
         payment_method, payment_ref, payment_status, created_at
       )
-      VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AWAITING_PAYMENT_VERIFICATION', ?)
-    `).run(
-      tempRefCode,
-      fullName,
-      email,
-      phone,
-      institution,
-      department,
-      designation,
-      category.id,
-      category.label,
-      feeTier,
-      amountInr,
-      hasSubmittedPaper,
-      linkedPaperCode,
-      verifiedPaperTitle,
-      paymentMethod,
-      paymentRef,
-      createdAt
+      VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'AWAITING_PAYMENT_VERIFICATION', $17)
+      RETURNING *
+      `,
+      [
+        tempRefCode,
+        fullName,
+        email,
+        phone,
+        institution,
+        department,
+        designation,
+        category.id,
+        category.label,
+        feeTier,
+        amountInr,
+        hasSubmittedPaper,
+        linkedPaperCode,
+        verifiedPaperTitle,
+        paymentMethod,
+        paymentRef,
+        createdAt
+      ]
     );
 
-    const record = db.prepare("SELECT * FROM registrations WHERE id = ?").get(info.lastInsertRowid);
+    const record = insertRes.rows[0];
 
     let emailResult = { sent: false };
     try {
@@ -732,108 +792,132 @@ app.post("/api/registrations", async (req, res) => {
   }
 });
 
-app.get("/api/registrations/status/:code", (req, res) => {
-  const code = String(req.params.code || "").trim().toUpperCase();
-  const reg = db
-    .prepare(
+app.get("/api/registrations/status/:code", async (req, res) => {
+  try {
+    const code = String(req.params.code || "").trim().toUpperCase();
+    const result = await pool.query(
       `SELECT temp_ref_code, registration_code, full_name, category_label, amount_inr, payment_ref, payment_status, rejection_reason
        FROM registrations
-       WHERE UPPER(temp_ref_code) = ? OR UPPER(registration_code) = ?`
-    )
-    .get(code, code);
+       WHERE UPPER(temp_ref_code) = $1 OR UPPER(registration_code) = $1`,
+      [code]
+    );
+    const reg = result.rows[0];
 
-  if (!reg) {
-    return res.status(404).json({ ok: false, error: "Tracking / Registration ID not found." });
+    if (!reg) {
+      return res.status(404).json({ ok: false, error: "Tracking / Registration ID not found." });
+    }
+
+    return res.json({ ok: true, registration: reg });
+  } catch (err) {
+    console.error("Status lookup error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to look up registration status." });
   }
-
-  return res.json({ ok: true, registration: reg });
 });
 
 app.post("/api/admin/registrations/:tempRef/verify", async (req, res) => {
-if (!isValidAdminKey(req)) {
-  return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
-}
-
-  const tempRef = String(req.params.tempRef || "").trim().toUpperCase();
-  const existing = db.prepare("SELECT * FROM registrations WHERE UPPER(temp_ref_code) = ?").get(tempRef);
-  if (!existing) {
-    return res.status(404).json({ ok: false, error: "Temporary Reference ID not found." });
+  if (!isValidAdminKey(req)) {
+    return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
   }
 
-  const officialRegCode = existing.registration_code || generateOfficialRegistrationCode();
-  db.prepare(
-    `UPDATE registrations
-     SET registration_code = ?, payment_status = 'VERIFIED', rejection_reason = NULL
-     WHERE UPPER(temp_ref_code) = ?`
-  ).run(officialRegCode, tempRef);
-
-  const updated = db.prepare("SELECT * FROM registrations WHERE UPPER(temp_ref_code) = ?").get(tempRef);
-
-  let emailResult = { sent: false };
   try {
-    emailResult = await sendRegistrationConfirmedEmail(updated);
-  } catch (mailErr) {
-    console.error("Confirmation email failed:", mailErr.message);
-  }
+    const tempRef = String(req.params.tempRef || "").trim().toUpperCase();
+    const existingRes = await pool.query(
+      "SELECT * FROM registrations WHERE UPPER(temp_ref_code) = $1",
+      [tempRef]
+    );
+    const existing = existingRes.rows[0];
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: "Temporary Reference ID not found." });
+    }
 
-  return res.json({
-    ok: true,
-    registration: updated,
-    emailSent: emailResult.sent
-  });
+    const officialRegCode = existing.registration_code || generateOfficialRegistrationCode();
+    const updatedRes = await pool.query(
+      `UPDATE registrations
+       SET registration_code = $1, payment_status = 'VERIFIED', rejection_reason = NULL
+       WHERE UPPER(temp_ref_code) = $2
+       RETURNING *`,
+      [officialRegCode, tempRef]
+    );
+    const updated = updatedRes.rows[0];
+
+    let emailResult = { sent: false };
+    try {
+      emailResult = await sendRegistrationConfirmedEmail(updated);
+    } catch (mailErr) {
+      console.error("Confirmation email failed:", mailErr.message);
+    }
+
+    return res.json({
+      ok: true,
+      registration: updated,
+      emailSent: emailResult.sent
+    });
+  } catch (err) {
+    console.error("Verify registration error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to verify registration." });
+  }
 });
 
 app.post("/api/admin/registrations/:tempRef/reject", async (req, res) => {
- if (!isValidAdminKey(req)) {
-  return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
-}
-
-  const tempRef = String(req.params.tempRef || "").trim().toUpperCase();
-  const reason = String(
-    req.body?.reason || "You are not registered because payment was not received for this UTR."
-  ).trim();
-
-  const existing = db.prepare("SELECT * FROM registrations WHERE UPPER(temp_ref_code) = ?").get(tempRef);
-  if (!existing) {
-    return res.status(404).json({ ok: false, error: "Temporary Reference ID not found." });
+  if (!isValidAdminKey(req)) {
+    return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
   }
 
-  db.prepare(
-    `UPDATE registrations
-     SET registration_code = NULL, payment_status = 'REJECTED_UNPAID', rejection_reason = ?
-     WHERE UPPER(temp_ref_code) = ?`
-  ).run(reason, tempRef);
-
-  const updated = db.prepare("SELECT * FROM registrations WHERE UPPER(temp_ref_code) = ?").get(tempRef);
-
-  let emailResult = { sent: false };
   try {
-    emailResult = await sendPaymentRejectedEmail(updated);
-  } catch (mailErr) {
-    console.error("Rejection email failed:", mailErr.message);
-  }
+    const tempRef = String(req.params.tempRef || "").trim().toUpperCase();
+    const reason = String(
+      req.body?.reason || "You are not registered because payment was not received for this UTR."
+    ).trim();
 
-  return res.json({
-    ok: true,
-    registration: updated,
-    emailSent: emailResult.sent
-  });
+    const existingRes = await pool.query(
+      "SELECT * FROM registrations WHERE UPPER(temp_ref_code) = $1",
+      [tempRef]
+    );
+    if (existingRes.rows.length === 0) {
+      return res.status(404).json({ ok: false, error: "Temporary Reference ID not found." });
+    }
+
+    const updatedRes = await pool.query(
+      `UPDATE registrations
+       SET registration_code = NULL, payment_status = 'REJECTED_UNPAID', rejection_reason = $1
+       WHERE UPPER(temp_ref_code) = $2
+       RETURNING *`,
+      [reason, tempRef]
+    );
+    const updated = updatedRes.rows[0];
+
+    let emailResult = { sent: false };
+    try {
+      emailResult = await sendPaymentRejectedEmail(updated);
+    } catch (mailErr) {
+      console.error("Rejection email failed:", mailErr.message);
+    }
+
+    return res.json({
+      ok: true,
+      registration: updated,
+      emailSent: emailResult.sent
+    });
+  } catch (err) {
+    console.error("Reject registration error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to reject registration." });
+  }
 });
 
-// --- DELETE REGISTRATIONS & SUBMISSIONS FROM etims2027.db ---
-
-app.delete("/api/admin/registrations/:tempRef", (req, res) => {
+// --- DELETE REGISTRATIONS & SUBMISSIONS ---
+app.delete("/api/admin/registrations/:tempRef", async (req, res) => {
   try {
-   if (!isValidAdminKey(req)) {
-  return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
-}
+    if (!isValidAdminKey(req)) {
+      return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
+    }
 
     const tempRef = String(req.params.tempRef || "").trim().toUpperCase();
-    const result = db
-      .prepare("DELETE FROM registrations WHERE UPPER(temp_ref_code) = ?")
-      .run(tempRef);
+    const result = await pool.query(
+      "DELETE FROM registrations WHERE UPPER(temp_ref_code) = $1",
+      [tempRef]
+    );
 
-    if (result.changes === 0) {
+    if (result.rowCount === 0) {
       return res.status(404).json({ ok: false, error: `Entry ${tempRef} not found.` });
     }
 
@@ -843,26 +927,20 @@ app.delete("/api/admin/registrations/:tempRef", (req, res) => {
   }
 });
 
-app.delete("/api/admin/submissions/:code", (req, res) => {
+app.delete("/api/admin/submissions/:code", async (req, res) => {
   try {
-  if (!isValidAdminKey(req)) {
-  return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
-}
-    const code = String(req.params.code || "").trim().toUpperCase();
-    const found = db
-      .prepare("SELECT submission_code FROM submissions WHERE UPPER(submission_code) = ?")
-      .get(code);
-
-    if (!found) {
-      return res.status(404).json({ ok: false, error: `Paper ${code} not found.` });
+    if (!isValidAdminKey(req)) {
+      return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
     }
 
-    db.exec("PRAGMA foreign_keys = OFF;");
-    try {
-      db.prepare("UPDATE registrations SET submission_code = NULL WHERE UPPER(submission_code) = ?").run(code);
-      db.prepare("DELETE FROM submissions WHERE UPPER(submission_code) = ?").run(code);
-    } finally {
-      db.exec("PRAGMA foreign_keys = ON;");
+    const code = String(req.params.code || "").trim().toUpperCase();
+    const result = await pool.query(
+      "DELETE FROM submissions WHERE UPPER(submission_code) = $1",
+      [code]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ ok: false, error: `Paper ${code} not found.` });
     }
 
     return res.json({ ok: true });
@@ -871,33 +949,22 @@ app.delete("/api/admin/submissions/:code", (req, res) => {
   }
 });
 
-app.delete("/api/admin/database/clear", (req, res) => {
+app.delete("/api/admin/database/clear", async (req, res) => {
   try {
-  if (!isValidAdminKey(req)) {
-  return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
-}
-
-    db.exec(`
-      PRAGMA foreign_keys = OFF;
-      DELETE FROM registrations;
-      DELETE FROM submissions;
-      PRAGMA foreign_keys = ON;
-    `);
-
-    const seqExists = db
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'")
-      .get();
-    if (seqExists) {
-      db.exec("DELETE FROM sqlite_sequence WHERE name IN ('registrations', 'submissions');");
+    if (!isValidAdminKey(req)) {
+      return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
     }
 
-    return res.json({ ok: true, message: "All entries deleted from etims2027.db." });
+    await pool.query("TRUNCATE TABLE registrations, submission_files, submissions RESTART IDENTITY CASCADE");
+    await pool.query("ALTER SEQUENCE submission_code_seq RESTART WITH 1");
+
+    return res.json({ ok: true, message: "All entries deleted from Neon PostgreSQL database." });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-// 
+// --- CHATBOT & COMMITTEE QUERIES ---
 app.post("/api/chatbot", async (req, res) => {
   const message = String(req.body?.message || "").trim();
   if (!message) {
@@ -909,14 +976,14 @@ app.post("/api/chatbot", async (req, res) => {
   if (/^(etims|etims 2027|what is etims|about etims)\??$/i.test(cleaned)) {
     const reply =
       "ETIMS 2027 is the 1st National Conference on Emerging Technology, Innovation and Multidisciplinary Studies at NSIT, Bihta, Patna on July 23–24, 2027 (in-person). Ask about dates, registration fees, tracks, UTR status, or click 'Ask Conveners / Student Committee' for direct help.";
-    logChatTurn(message, reply, false);
+    await logChatTurn(message, reply, false);
     return res.json({ ok: true, reply, needsCommittee: false });
   }
 
   if (/^(hi|hello|hey|help|menu)\??$/i.test(cleaned)) {
     const reply =
       "Hi! Ask me about ETIMS?, dates (July 23–24, 2027 at NSIT Bihta), fees, paper submission, or paste a PAY-REF / ETIMS27 ID. You can also click 'Ask Conveners / Student Committee' anytime.";
-    logChatTurn(message, reply, false);
+    await logChatTurn(message, reply, false);
     return res.json({ ok: true, reply, needsCommittee: false });
   }
 
@@ -924,9 +991,11 @@ app.post("/api/chatbot", async (req, res) => {
   if (refMatch) {
     const code = refMatch[1].toUpperCase();
     if (code.startsWith("PAY-REF-") || code.startsWith("ETIMS27-REG-")) {
-      const reg = db
-        .prepare("SELECT * FROM registrations WHERE temp_ref_code = ? OR registration_code = ?")
-        .get(code, code);
+      const regRes = await pool.query(
+        "SELECT * FROM registrations WHERE UPPER(temp_ref_code) = $1 OR UPPER(registration_code) = $1",
+        [code]
+      );
+      const reg = regRes.rows[0];
       if (reg) {
         const reply =
           reg.payment_status === "VERIFIED"
@@ -934,14 +1003,18 @@ app.post("/api/chatbot", async (req, res) => {
             : reg.payment_status === "REJECTED_UNPAID"
             ? `Status for ${code}: NOT REGISTERED — Payment not received (${reg.rejection_reason || "UTR mismatch"}).`
             : `Status for ${code}: NOT REGISTERED YET — Awaiting verification of UTR ${reg.payment_ref}.`;
-        logChatTurn(message, reply, false);
+        await logChatTurn(message, reply, false);
         return res.json({ ok: true, reply, needsCommittee: false });
       }
     } else {
-      const sub = db.prepare("SELECT * FROM submissions WHERE submission_code = ?").get(code);
+      const subRes = await pool.query(
+        "SELECT * FROM submissions WHERE UPPER(submission_code) = $1",
+        [code]
+      );
+      const sub = subRes.rows[0];
       if (sub) {
         const reply = `Paper ${code} ("${sub.paper_title}" by ${sub.author_name}) is recorded for ETIMS 2027.`;
-        logChatTurn(message, reply, false);
+        await logChatTurn(message, reply, false);
         return res.json({ ok: true, reply, needsCommittee: false });
       }
     }
@@ -964,7 +1037,7 @@ app.post("/api/chatbot", async (req, res) => {
         raw.replace(/NEEDS_COMMITTEE=true/g, "").trim() ||
         "I couldn't confirm that directly. Please use the form below to reach the Conference Conveners & Student Committee.";
 
-      logChatTurn(message, reply, needsCommittee);
+      await logChatTurn(message, reply, needsCommittee);
       return res.json({ ok: true, reply, needsCommittee });
     } catch (err) {
       console.error("Gemini error:", err.message);
@@ -974,20 +1047,20 @@ app.post("/api/chatbot", async (req, res) => {
   if (cleaned.includes("date") || cleaned.includes("when") || cleaned.includes("venue") || cleaned.includes("where")) {
     const reply =
       "ETIMS 2027 is on July 23–24, 2027 at NSIT, Bihta, Patna (in-person). Early Bird ends 20 June 2027; Final Registration ends 10 July 2027.";
-    logChatTurn(message, reply, false);
+    await logChatTurn(message, reply, false);
     return res.json({ ok: true, reply, needsCommittee: false });
   }
 
   if (cleaned.includes("fee") || cleaned.includes("cost") || cleaned.includes("utr") || cleaned.includes("pay")) {
     const reply =
       "Fees (Early Bird / Regular): Faculty ₹2,500/₹3,000, Industry ₹3,500/₹4,000, Scholars/PG ₹1,500/₹2,000, UG ₹800/₹1,000, Attendee ₹500. Submit your 12-digit UTR on registration portal to get a PAY-REF tracking ID.";
-    logChatTurn(message, reply, false);
+    await logChatTurn(message, reply, false);
     return res.json({ ok: true, reply, needsCommittee: false });
   }
 
   const fallbackReply =
     "I couldn't solve that automatically. Please submit your question below to the Conference Conveners & Student Committee so they can reply shortly.";
-  logChatTurn(message, fallbackReply, true);
+  await logChatTurn(message, fallbackReply, true);
   return res.json({ ok: true, reply: fallbackReply, needsCommittee: true });
 });
 
@@ -1004,46 +1077,52 @@ app.post("/api/chatbot/escalate", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Please enter a valid email address." });
   }
 
-  const ticketCode = `QRY-${Math.floor(100000 + Math.random() * 900000)}`;
-  chatbotDb
-    .prepare(
+  try {
+    const ticketCode = `QRY-${Math.floor(100000 + Math.random() * 900000)}`;
+    await pool.query(
       `INSERT INTO committee_queries (ticket_code, sender_name, sender_email, target_team, question)
-       VALUES (?, ?, ?, ?, ?)`
-    )
-    .run(ticketCode, senderName, senderEmail, targetTeam, question);
+       VALUES ($1, $2, $3, $4, $5)`,
+      [ticketCode, senderName, senderEmail, targetTeam, question]
+    );
 
-  
     const notifyTo = (process.env.COMMITTEE_NOTIFY_EMAIL || process.env.SMTP_USER || "").trim();
-  const transporter = createMailTransporter();
-  const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
-  const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
+    const transporter = createMailTransporter();
+    const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
+    const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
 
-  if (transporter && notifyTo) {
-    transporter
-      .sendMail({
-        from: `"${fromName}" <${fromEmail}>`,
-        to: notifyTo,
-        replyTo: senderEmail,
-        subject: `[ETIMS 2027 ${ticketCode}] ${targetTeam} — ${senderName}`,
-        text: `Ticket: ${ticketCode}\nTeam: ${targetTeam}\nFrom: ${senderName} (${senderEmail})\n\nQuestion:\n${question}`
-      })
-      .catch((err) => console.error("Committee email error:", err.message));
+    if (transporter && notifyTo) {
+      transporter
+        .sendMail({
+          from: `"${fromName}" <${fromEmail}>`,
+          to: notifyTo,
+          replyTo: senderEmail,
+          subject: `[ETIMS 2027 ${ticketCode}] ${targetTeam} — ${senderName}`,
+          text: `Ticket: ${ticketCode}\nTeam: ${targetTeam}\nFrom: ${senderName} (${senderEmail})\n\nQuestion:\n${question}`
+        })
+        .catch((err) => console.error("Committee email error:", err.message));
+    }
+
+    return res.json({
+      ok: true,
+      ticketCode,
+      message: `Your question (${ticketCode}) has been sent to the ${targetTeam} and will be answered shortly on your given email.`
+    });
+  } catch (err) {
+    console.error("Escalate query error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to submit committee query." });
   }
-  
-
-  return res.json({
-    ok: true,
-    ticketCode,
-    message: `Your question (${ticketCode}) has been sent to the ${targetTeam} and will be answered shortly on your given email.`
-  });
 });
 
-app.get("/api/admin/queries", (req, res) => {
+app.get("/api/admin/queries", async (req, res) => {
   if (!isValidAdminKey(req)) {
     return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
   }
-  const queries = chatbotDb.prepare("SELECT * FROM committee_queries ORDER BY id DESC").all();
-  res.json({ ok: true, queries });
+  try {
+    const result = await pool.query("SELECT * FROM committee_queries ORDER BY id DESC");
+    return res.json({ ok: true, queries: result.rows });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.post("/api/admin/queries/:id/resolve", async (req, res) => {
@@ -1061,57 +1140,65 @@ app.post("/api/admin/queries/:id/resolve", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Please enter a reply or resolution note." });
   }
 
-  const existing = chatbotDb.prepare("SELECT * FROM committee_queries WHERE id = ?").get(queryId);
-  if (!existing) {
-    return res.status(404).json({ ok: false, error: "Committee query not found." });
-  }
-
-  chatbotDb
-    .prepare(
-      `UPDATE committee_queries
-       SET status = 'RESOLVED', admin_reply = ?
-       WHERE id = ?`
-    )
-    .run(adminReply, queryId);
-
-  let emailSent = false;
-  let emailError = "";
-  const transporter = createMailTransporter();
-  const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
-  const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
-
-  if (transporter && existing.sender_email) {
-    try {
-      await transporter.sendMail({
-        from: `"${fromName}" <${fromEmail}>`,
-        to: existing.sender_email,
-        subject: `[ETIMS 2027 ${existing.ticket_code}] Response from ${existing.target_team}`,
-        text: `Hello ${existing.sender_name},\n\nYour ETIMS 2027 query (${existing.ticket_code}) regarding "${existing.question}" has been answered by ${existing.target_team}:\n\n${adminReply}\n\n— ETIMS 2027 Organizing Team (NSIT, Bihta, Patna)`
-      });
-      emailSent = true;
-    } catch (err) {
-      emailError = err.message;
-      console.error("Query reply email error:", err.message);
+  try {
+    const existingRes = await pool.query("SELECT * FROM committee_queries WHERE id = $1", [queryId]);
+    const existing = existingRes.rows[0];
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: "Committee query not found." });
     }
-  } else {
-    emailError = "SMTP_USER or SMTP_PASS is missing in .env";
+
+    const updatedRes = await pool.query(
+      `UPDATE committee_queries
+       SET status = 'RESOLVED', admin_reply = $1
+       WHERE id = $2
+       RETURNING *`,
+      [adminReply, queryId]
+    );
+    const updated = updatedRes.rows[0];
+
+    let emailSent = false;
+    let emailError = "";
+    const transporter = createMailTransporter();
+    const fromEmail = (process.env.FROM_EMAIL || process.env.SMTP_USER || "").trim();
+    const fromName = (process.env.FROM_NAME || "ETIMS 2027 Portal").trim();
+
+    if (transporter && existing.sender_email) {
+      try {
+        await transporter.sendMail({
+          from: `"${fromName}" <${fromEmail}>`,
+          to: existing.sender_email,
+          subject: `[ETIMS 2027 ${existing.ticket_code}] Response from ${existing.target_team}`,
+          text: `Hello ${existing.sender_name},\n\nYour ETIMS 2027 query (${existing.ticket_code}) regarding "${existing.question}" has been answered by ${existing.target_team}:\n\n${adminReply}\n\n— ETIMS 2027 Organizing Team (NSIT, Bihta, Patna)`
+        });
+        emailSent = true;
+      } catch (err) {
+        emailError = err.message;
+        console.error("Query reply email error:", err.message);
+      }
+    } else {
+      emailError = "SMTP_USER or SMTP_PASS is missing in .env";
+    }
+
+    return res.json({ ok: true, query: updated, emailSent, emailError });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
   }
-
-  const updated = chatbotDb.prepare("SELECT * FROM committee_queries WHERE id = ?").get(queryId);
-  return res.json({ ok: true, query: updated, emailSent, emailError });
-
 });
 
-app.delete("/api/admin/queries/resolved", (req, res) => {
+app.delete("/api/admin/queries/resolved", async (req, res) => {
   if (!isValidAdminKey(req)) {
     return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
   }
 
-  const info = chatbotDb.prepare("DELETE FROM committee_queries WHERE status = 'RESOLVED'").run();
-  return res.json({ ok: true, deletedCount: info.changes });
+  try {
+    const info = await pool.query("DELETE FROM committee_queries WHERE status = 'RESOLVED'");
+    return res.json({ ok: true, deletedCount: info.rowCount });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
-app.get("/api/admin/submissions/:code/file", (req, res) => {
+app.get("/api/admin/submissions/:code/file", async (req, res) => {
   const providedKey = String(
     req.headers["x-admin-key"] || req.query.key || req.body?.adminKey || ""
   ).trim();
@@ -1121,23 +1208,35 @@ app.get("/api/admin/submissions/:code/file", (req, res) => {
     return res.status(401).json({ ok: false, error: "Invalid or missing organizer password." });
   }
 
-  const code = String(req.params.code || "").trim().toUpperCase();
-  const sub = db
-    .prepare("SELECT submission_code, file_original_name, file_stored_name FROM submissions WHERE UPPER(submission_code) = ?")
-    .get(code);
+  try {
+    const code = String(req.params.code || "").trim().toUpperCase();
+    const fileRes = await pool.query(
+      "SELECT file_original_name, file_mime_type, file_data FROM submission_files WHERE UPPER(submission_code) = $1",
+      [code]
+    );
+    const fileRow = fileRes.rows[0];
 
-  if (!sub || !sub.file_stored_name) {
-    return res.status(404).json({ ok: false, error: "Uploaded file record not found." });
+    if (!fileRow || !fileRow.file_data) {
+      return res.status(404).json({ ok: false, error: "Uploaded file record not found in database." });
+    }
+
+    const safeName = path.basename(fileRow.file_original_name || `${code}.pdf`).replace(/"/g, "");
+    res.setHeader("Content-Type", fileRow.file_mime_type || "application/octet-stream");
+    res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
+    return res.send(fileRow.file_data);
+  } catch (err) {
+    console.error("File download error:", err);
+    return res.status(500).json({ ok: false, error: "Failed to retrieve uploaded file." });
   }
-
-  const filePath = path.resolve(uploadDir, path.basename(sub.file_stored_name));
-  if (!filePath.startsWith(path.resolve(uploadDir)) || !fs.existsSync(filePath)) {
-    return res.status(404).json({ ok: false, error: "File missing on server uploads folder." });
-  }
-
-  return res.download(filePath, sub.file_original_name || path.basename(filePath));
 });
 
-app.listen(PORT, () => {
-  console.log(`ETIMS 2027 Backend Server running at http://localhost:${PORT}`);
-});
+initDatabase()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`ETIMS 2027 Backend Server running on port ${PORT} (Neon PostgreSQL connected)`);
+    });
+  })
+  .catch((err) => {
+    console.error("Failed to initialize PostgreSQL database:", err);
+    process.exit(1);
+  });

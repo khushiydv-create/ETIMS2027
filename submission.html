@@ -225,6 +225,7 @@
         </div>
     </div>
 
+    <script src="config.js"></script>
     <script>
         const form = document.getElementById("etims-submission-form");
         const abstractField = document.getElementById("abstract");
@@ -237,9 +238,12 @@
             wordCountText.textContent = `Word count: ${words} (Target: ~250–300 words)`;
         });
 
-const API_BASE = window.location.origin.startsWith("http")
-  ? window.location.origin
-  : "http://localhost:5000";
+const API_BASE =
+  typeof window.getEtimsApiBase === "function"
+    ? window.getEtimsApiBase()
+    : window.location.origin.startsWith("http")
+    ? window.location.origin
+    : "http://localhost:5000";
 
         form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -282,7 +286,7 @@ if (resultBox) {
         }
     } catch (err) {
         resultBox.style.color = "#ff5566";
-        resultBox.textContent = "Cannot reach backend server at http://localhost:5000. Make sure `node server.js` is running.";
+        resultBox.textContent = `Cannot reach backend server at ${API_BASE}.`;
     } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "Submit Paper";

@@ -439,12 +439,15 @@
     </section>
   </main>
 
+  <script src="config.js"></script>
   <script>
     (function () {
-      // const API_BASE = "http://localhost:5000";
-      const API_BASE = window.location.origin.startsWith("http")
-  ? window.location.origin
-  : "http://localhost:5000";
+      const API_BASE =
+        typeof window.getEtimsApiBase === "function"
+          ? window.getEtimsApiBase()
+          : window.location.origin.startsWith("http")
+          ? window.location.origin
+          : "http://localhost:5000";
       let activeTier = "early";
       let conferenceUpiId = "khushiydv43@oksbi";
       let conferenceUpiName = "ETIMS 2027 NSIT";
@@ -549,7 +552,7 @@
           }
         } catch {
           paperLookupStatus.style.color = "var(--err)";
-          paperLookupStatus.textContent = "Could not reach backend on http://localhost:5000.";
+          paperLookupStatus.textContent = `Could not reach backend server at ${API_BASE}.`;
         }
       });
 
@@ -655,7 +658,7 @@ showEtimsToast("Please check your registered email to get the pay-reference numb
           paperLookupStatus.textContent = "Enter your Paper ID and click Verify ID to check against submitted papers.";
         } catch {
           regFeedback.style.color = "var(--err)";
-          regFeedback.textContent = "Failed to connect to server. Is node server.js running on port 5000?";
+          regFeedback.textContent = `Failed to connect to backend server at ${API_BASE}.`;
         } finally {
           submitRegBtn.disabled = false;
         }
