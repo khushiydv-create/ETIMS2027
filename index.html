@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ETIMS 2027 - NSIT</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- Three.js Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- UI Overlay Sequence -->
+    <div id="intro-overlay">
+        <!-- Letters N-S-I-T Animation Container -->
+        <div id="nsit-container" class="sequence-step">
+            <div class="letter-card" data-img="student1.jpg"><span>N</span></div>
+            <div class="letter-card" data-img="student2.jpg"><span>S</span></div>
+            <div class="letter-card" data-img="student3.jpg"><span>I</span></div>
+            <div class="letter-card" data-img="student4.jpg"><span>T</span></div>
+        </div>
+        
+
+        <!-- Presents Animation Container -->
+        <div id="presents-container" class="sequence-step">
+            <h2 class="glow-text">presents</h2>
+        </div>
+
+        <!-- Main Title Container -->
+        <div id="title-container" class="sequence-step">
+            <h1 class="main-title">ETIMS <span>2027</span></h1>
+            <p class="sub-title">SCIENCE * ENGINEERING * MANAGEMENT * HUMANITIES</p>
+        </div>
+    </div>
+
+    <!-- NEW: "Are You Ready?" Interactive Prompt Overlay -->
+    <div id="ready-overlay" class="hidden-overlay">
+        <h2 class="ready-title">ARE YOU READY?</h2>
+        <div class="button-container">
+            <button id="yes-btn" class="cyber-btn">YES</button>
+            <button id="no-btn" class="cyber-btn">NO</button>
+        </div>
+    </div>
+
+
+
+    <!-- MAIN WEBSITE CONTENT (Appears after clicking "Yes" zoom warp) -->
+    <main id="main-content" class="site-main">
+
+        <div class="video-bg-container">
+        <video autoplay muted loop playsinline class="bg-video">
+            <source src="ETIMS-BG.mp4" type="video/mp4">
+        </video>
+        <div class="video-overlay"></div>
+    </div>
+
+  
+       
+        <!-- Header / Navigation -->
+        <header class="site-header">
+            <div class="header-container">
+                <div class="logo-area">
+                    <img src="ETIMS-logo.jpeg" style="height: 90px; width: 90px; margin-left: -50px;">
+                </div>
+<!-- Mobile Menu Toggle Button -->
+<button class="menu-toggle" aria-label="Toggle Navigation">
+    <span></span>
+    <span></span>
+    <span></span>
+</button>
+
+                <nav class="nav-links">
+                    <a href="#home">Home</a>
+                    <a href="#about-conference">About</a>
+                    <a href="#about-nsit">NSIT & Venue</a>
+                    <a href="#committees">Committees</a>
+                    <a href="#cfp">Call for Papers</a>
+                    <a href="#dates">Dates</a>
+                    <a href="#submission">Submission</a>
+                    <a href="#registration">Registration</a>
+                    <a href="#contact" class="btn-primary-nav">Contact</a>
+                </nav>
+            </div>
+        </header>
+
+        <!-- 1. Home / Hero Section -->
+        <section id="home" class="hero-section">
+            <div class="container hero-grid">
+                <div class="hero-text">
+                    <span class="badge-tag">Presented by NSIT, Patna</span>
+                    <h1>1st National Conference on Emerging Technologies, Innovation & Multidisciplinary Studies</h1>
+                    <p class="hero-dates">📅 July 23 & 24, 2027 | Physical Mode: NSIT Campus, Bihta | Eight Tracks: 200-300 Delegates</p>
+                    <p class="hero-desc">Call For Papers: Open to researchers, faculty, industry, professionals, and students across disciplines.</p>
+                    <div class="hero-cta">
+                        <a href="#submission" class="btn-solid">Submit Paper</a>
+                        <a href="#cfp" class="btn-outline">Explore Tracks</a>
+                    </div>
+                </div>
+                <div class="hero-visual-card">
+                    <div class="conference-stat-box">
+                        <h3>Awards and Recognition</h3>
+                        <ul>
+                            <li>✨ Best paper, Best student paper and Best Poster awards maybe presented based on originality, research quality and presentation.</li>
+                            <li>🎤 Track-wise awards depend on the number and quality of eligible submissions and decisions of the evaluation committee.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. About The Conference -->
+        <section id="about-conference" class="section-container">
+            <div class="container">
+                <div class="section-header">
+                    <h2>About The Conference</h2>
+                    <div class="divider"></div>
+                </div>
+                <div class="content-grid">
+                    <div class="text-block">
+                        <p ><strong style="font-weight: bold;">ETIMS 2027</strong> Emerging technologies and complex societal challenges require multidsciplinary approaches integrating engineering, science, management and humanities. ETIMS 2027 provides a common platform for researchers, academics, industriy professionals and students to present findings, exchange ideas and explore collaboration.</p> <br>
+                        <p >The two-day event will feature keynote and invited lectures, parallel technical sessions, oral and poster presentations, industry interactions and panel discussions, promoting research dissemination and knoledge sharing.</p>
+                    </div>
+                    <div class="highlights-box" style="margin-left: 100px;">
+
+                        <img src="attend.jpeg" style="height: 450px; width: 400px; box-shadow: 0 0 20px 3px lab(83.08% -62.24 19.55); transform: scale(1); transition: transform 0.3s ease;" onmouseover="this.style.transform='scale(1.05)';" onmouseout="this.style.transform='scale(1)'"></img>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. About NSIT & Venue (Map) -->
+        <section id="about-nsit" class="section-container bg-surface">
+            <div class="container">
+                
+                <div class="section-header">
+                    <h2>About NSIT & Venue</h2>
+                    <div class="divider"></div>
+                </div>
+                <div class="nsit-grid">
+                    
+                    <div class="nsit-info">
+                        <h3>Netaji Subhas Institute of Technology (NSIT)</h3>
+                        <p>Established in 2007 in Bihta, Patna, NSIT is located in Amhara, Bihta, approximately 30km from Patna, Bihar. The institute was established with the approval of AICTE and the Department of Science and Technology, Government of Bihar. Its B.Tech programmes are affliated with Bihar Engineering University, its diploma programmes with the State Board of Technical Education, and its management programmes with Aryabhatta Knowledge University.</p>
+                        <p>Spread over approximately 9.2 acres, the campus provides laboratories, workshops, a digital library, auditorium, hostels and sport facilities.</p>
+                        <br>
+                        <h4>Venue Location</h4>
+                        <p class="venue-address">📍 <strong>ETIMS 2027 will be held in physical mode at</strong> Netaji Subhas Institute of Technology, Amhara, Bihta, Patna, Bihar - 801106, India.</p>
+                        <p>Limited accomodation may be available on upon prior request, subject to availability.</p>
+                    </div>
+                
+
+                <div class="map-container">
+                <iframe
+                    title="Netaji Subhas Institute of Technology Bihta Patna Map"
+                    src="https://www.google.com/maps?q=Netaji+Subhas+Institute+of+Technology,+Amhara,+Bihta,+Patna,+Bihar&output=embed"
+                    width="100%"
+                    height="320"
+                    style="border:0; border-radius:8px;"
+                    allowfullscreen=""
+                    loading="lazy"
+                    referrerpolicy="no-referrer-when-downgrade">
+                </iframe>
+                </div>                                                                                               
+                <a href="https://www.google.com/maps/search/?api=1&query=Netaji+Subhas+Institute+of+Technology+Amhara+Bihta+Patna"
+   target="_blank"
+   rel="noopener noreferrer"
+   class="btn-outline"
+   style="margin-top: 0.75rem;">
+    Open in Google Maps
+</a>
+                </div>
+            </div>
+        </section>
+
+<!-- added section of departments -->
+<section id="departments" class="section-container">
+    <div class="container">
+        <div class="section-header">
+            <h2>About The Departments</h2>
+            <div class="divider"></div>
+        </div>
+
+        <div class="dept-showcase">
+            <div class="dept-info">
+                <span class="dept-badge">Multidisciplinary Excellence @ NSIT</span>
+                <h4>
+                    NSIT comprises Civil Engineering, Mechanical Engineering, Electrical &amp; Electronics Engineering, Computer Science &amp; Engineering, Applied Sciences, Management, and English &amp; Humanities. Together, these departments encompass engineering &amp; technology, physics, chemistry, mathematics, management, and humanities.
+                </h4>
+                
+                <!-- Department Pills/Badges -->
+                <div class="dept-grid-badges">
+                    <span class="dept-pill"><i class="icon-cse">💻</i> Computer Science &amp; Eng.</span>
+                    <span class="dept-pill"><i class="icon-eee">⚡</i> Electrical &amp; Electronics Eng.</span>
+                    <span class="dept-pill"><i class="icon-mech">⚙️</i> Mechanical Engineering</span>
+                    <span class="dept-pill"><i class="icon-civil">🏗️</i> Civil Engineering</span>
+                    <span class="dept-pill"><i class="icon-science">🔬</i> Applied Sciences</span>
+                    <span class="dept-pill"><i class="icon-mgmt">📊</i> Management</span>
+                    <span class="dept-pill"><i class="icon-human">📚</i> English &amp; Humanities</span>
+                </div>
+
+                <p class="dept-summary">
+                    Their diverse academic backgrounds provide opportunities for interdisciplinary learning, research and knowledge exchange, forming the basis for ETIMS 2027.
+                </p>
+            </div>
+
+            <div class="dept-media">
+                <img src="departments.jpeg" alt="NSIT Multidisciplinary Campus &amp; Academic Departments" />
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- 4. Committees -->
+      <section id="committees" class="section-container">
+        <div class="container">
+          <div class="section-header">
+            <h2>Organising Structure</h2>
+            <div class="divider"></div>
+          </div>
+
+          <!-- Leadership Tier: Chief Patron, Patron, Co-Patron, Convenor -->
+          <div class="committee-tier">
+            <h3 class="tier-title">Leadership</h3>
+            <div class="committee-grid leadership-grid">
+              <div class="committee-card member-card">
+                <div class="member-photo-box">
+                  <img src="mm.jpeg" alt="Mr. M. M. Singh" />
+                  <div class="photo-fallback">MS</div>
+                </div>
+                <span class="member-role">Chief Patron</span>
+                <h4>Mr. M. M. Singh</h4>
+                <p>Chairman, NSIT</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box">
+                  <img
+                    src="n.jpeg"
+                    alt="Mrs. Nitu Singh"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">NS</div>
+                </div>
+                <span class="member-role">Patron</span>
+                <h4>Mrs. Nitu Singh</h4>
+                <p>Managing Director, NSIT</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box">
+                  <img
+                    src="d.jpeg"
+                    alt="Dr. Jyotirmayee Dalei"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">JD</div>
+                </div>
+                <span class="member-role">Co-Patron</span>
+                <h4>Dr. Jyotirmayee Dalei</h4>
+                <p>Director, NSIT</p>
+              </div>
+
+              <div class="committee-card member-card featured-role">
+                <div class="member-photo-box">
+                  <img
+                    src="a.jpeg"
+                    alt="Dr. Atif Hussain"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">AH</div>
+                </div>
+                <span class="member-role">Convenor</span>
+                <h4>Dr. Atif Hussain</h4>
+                <p>Assistant Professor, Department of Civil Engineering</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Co-Convenors -->
+          <div class="committee-tier">
+            <h3 class="tier-title">Co-Convenors</h3>
+            <div class="committee-grid compact-grid">
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="rajan.jpeg"
+                    alt="Dr. Rajan Kumar"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">RK</div>
+                </div>
+                <h4>Dr. Rajan Kumar</h4>
+                <p>Co-Convenor</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="dgm.jpeg"
+                    alt="Dr. Gautam Mandal"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">DG</div>
+                </div>
+                <h4>Dr. Gautam Mandal</h4>
+                <p>Co-Convenor</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="farrukh.jpeg"
+                    alt="Md. Farrukh"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">MF</div>
+                </div>
+                <h4>Md. Farrukh</h4>
+                <p>Co-Convenor</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="nil.jpeg"
+                    alt="Mr. Nilanjan Manna"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">NM</div>
+                </div>
+                <h4>Mr. Nilanjan Manna</h4>
+                <p>Co-Convenor</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="deep.jpeg"
+                    alt="Mr. Deepansh Yadav"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">DY</div>
+                </div>
+                <h4>Mr. Deepansh Yadav</h4>
+                <p>Co-Convenor</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Advisory Committee -->
+          <div class="committee-tier">
+            <h3 class="tier-title">Advisory Committee</h3>
+            <div class="committee-grid advisory-grid">
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="kail.jpeg"
+                    alt="Dr. Kailash Chandra Ray"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">KR</div>
+                </div>
+                <h4>Dr. Kailash Chandra Ray</h4>
+                <p>Associate Professor, Electrical Engineering, IIT Patna</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="raju.jpeg"
+                    alt="Dr. Raju Halder"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">RH</div>
+                </div>
+                <h4>Dr. Raju Halder</h4>
+                <p>
+                  Associate Professor, Computer Science and Engineering, IIT
+                  Patna
+                </p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="akhi.jpeg"
+                    alt="Dr. Akhilendra Singh"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">AS</div>
+                </div>
+                <h4>Dr. Akhilendra Singh</h4>
+                <p>Associate Professor, Mechanical Engineering, IIT Patna</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="dr.jpeg"
+                    alt="Dr. Debashisha Jena"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">DJ</div>
+                </div>
+                <h4>Dr. Debashisha Jena</h4>
+                <p>
+                  Professor, Electrical and Electronics Engineering, NIT
+                  Surathkal
+                </p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="ya.jpeg"
+                    alt="Dr. Yatendra Kumar Singh"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">YS</div>
+                </div>
+                <h4>Dr. Yatendra Kumar Singh</h4>
+                <p>Associate Professor, Electrical Engineering, IIT Patna</p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="go.jpeg"
+                    alt="Mr. Gopal Krishna"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">GK</div>
+                </div>
+                <h4>Mr. Gopal Krishna</h4>
+                <p>
+                  Assistant Professor, Computer Science Engineering (AI & Data
+                  Science), GEC Munger
+                </p>
+              </div>
+
+              <div class="committee-card member-card">
+                <div class="member-photo-box sm">
+                  <img
+                    src="ch.jpeg"
+                    alt="Mr. Chandan Kumar Sharma"
+                    onerror="
+                      this.style.display = 'none';
+                      this.nextElementSibling.style.display = 'flex';
+                    "
+                  />
+                  <div class="photo-fallback">CS</div>
+                </div>
+                <h4>Mr. Chandan Kumar Sharma</h4>
+                <p>Assistant Professor, Civil Engineering, GEC Bhojpur</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+        <!-- 5. Call for Papers & Tracks -->
+        <section id="cfp" class="section-container bg-surface">
+            <div class="container">
+                <div class="section-header">
+                    <h2>Call For Papers & Tracks</h2>
+                    <div class="divider"></div>
+                </div>
+                <p class="section-intro" style="font-weight: bold; font-size: larger; font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif; color: yellow; text-align: center;">Original research papers are invited across the following dedicated tracks:</p>
+                <br>
+                <div class="tracks-grid">
+                    <div class="track-card">
+                        <span class="track-num">Track 1</span>
+                        <h3>Computer Science & Artificial Intelligence</h3>
+                        <br>
+                        <p>AI, machine learning and deep learning; data science; cloud and high- performance computing; cybersecurity and blockchain; computer vision and NLP; software engineering.</p>
+                    </div>
+                    <div class="track-card">
+                        <span class="track-num">Track 2</span>
+                        <h3>Civil Engineering & Infrastructure</h3>
+                        <br>
+                        <p>Structural, geotechnical, transportation and railway engineering; pavements; water resources and environmental engineering; construction management; advanced construction materials; geospatial technologies</p>
+                    </div>
+                    <div class="track-card">
+                        <span class="track-num">Track 3</span>
+                        <h3>Electrical Engineering</h3>
+                        <br>
+                        <p>Renewable energy; power systems and smart grids; power electronics and drives; electrical machines; energy storage; electric vehicles; energy management</p>
+                    </div>
+                    <div class="track-card">
+                        <span class="track-num">Track 4</span>
+                        <h3>Mechanical and Manufacturing Engineering</h3>
+                        <br>
+                        <p>Advanced and additive manufacturing; Industry 4.0 and smart manufacturing; robotics and automation; thermal and fluid engineering; automobile engineering; mechanical design and computational mechanics</p>
+                    </div>
+
+                     <div class="track-card">
+                        <span class="track-num">Track 5</span>
+                        <h3>Electronics and Communication Engineering</h3>
+                        <br>
+                        <p>Wireless and 5G/6G communication; loT and embedded systems; VLSI; signal and image processing; antennas and microwave engineering; sensors; optical communication.</p>
+                    </div>
+                    
+                    <div class="track-card">
+                        <span class="track-num">Track 6</span>
+                        <h3>Applied Science</h3>
+                        <br>
+                        <p>Applied and condensed-matter physics; photonics and thin films; nanomaterials and functional materials; electrochemistry and energy-storage materials; catalysis, polymers and green chemistry; environmental and analytical chemistry; mathematical modelling and numerical methods; optimization, statistics and cryptography</p>
+                    </div>
+
+                 <div class="track-card">
+                        <span class="track-num">Track 7</span>
+                        <h3>Management</h3>
+                        <br>
+                        <p>Technology and innovation management; operations and supply-chain management; project and construction management; entrepreneurship and start-up ecosystems; business analytics and decision sciences; human resource and organisational management; financial management and FinTech; sustainable business and ESG practices</p>
+                    </div>
+
+                     <div class="track-card">
+                        <span class="track-num">Track 8</span>
+                        <h3>Humanities and Library Science</h3>
+                        <br>
+                        <p>English language, literature and linguistics; professional and technical communication; ethics, society and culture; digital humanities; library and information science; digital libraries and knowledge management; scholarly communication and research metrics; information literacy.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- 6. Important Dates -->
+        <section id="dates" class="section-container">
+            <div class="container">
+                <div class="section-header">
+                    <h2>Important Dates</h2>
+                    <div class="divider"></div>
+                </div>
+                <div class="timeline-table-wrapper">
+                    <table class="dates-table">
+                        <tr>
+                            <td><strong>Call for Papers</strong></td>
+                            <td>Jan 2027</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Full Paper Submission</strong></td>
+                            <td>30 March 2027</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Acceptance Information</strong></td>
+                            <td>31 May 2027</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Camera-ready submission</strong></td>
+                            <td>20 Jun 2027</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Early registration deadline</strong></td>
+                            <td>20 Jun 2027</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Final registration deadline</strong></td>
+                            <td>10 Jul 2027</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Conference</strong></td>
+                            <td style="font-weight: bolder; color: aqua;">23-24 Jul 2027</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 7. Paper Submission -->
+        <section id="submission" class="section-container bg-surface">
+            <div class="container">
+                <div class="section-header">
+                    <h2>Paper Submission Guidelines</h2>
+                    <div class="divider"></div>
+                </div>
+                <div class="submission-content">
+                    <p>Submit original, unpublished full-length papers through the official submission portal once announced.</p>
+                    <div class="sub-steps">
+                        <div class="step">
+                            <span class="step-num">01</span>
+                            <p>Include an abstract of approximately 250-300 words, subject to the final publisher template.</p>
+                        </div>
+                        <div class="step">
+                            <span class="step-num">02</span>
+                            <p>Atleast one author of each accepted paper must register and present in person.</p>
+                        </div>
+                    </div>
+                    <div class="portal-cta">
+                        <a href="submission.html" target="_blank" rel="noopener noreferrer" class="btn-solid">Access Submission Portal</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 8. Registration Fees -->
+        <section id="registration" class="section-container">
+            <div class="container">
+                <div class="section-header">
+                    <h2>Registration Fees</h2>
+                    <div class="divider"></div>
+                </div>
+                <div class="pricing-grid">
+                    <div class="price-card">
+                        <h3>Faculty // Academicians</h3>
+                        <p style="text-align: center; color: yellow;">(early/regular)</p>
+                        <div class="price">₹ 2,500 / ₹ 3,000 </div>
+                        
+                    </div>
+                    <div class="price-card">
+                        <h3>Industry Professionals</h3>
+                        <p style="text-align: center; color: yellow;">(early/regular)</p>
+                        <div class="price">₹ 3,000 / ₹ 4,000  </div>
+                        
+                    </div>
+                    <div class="price-card">
+                        <h3>Research scholars // PG</h3>
+                        <p style="text-align: center; color: yellow;">(early/regular)</p>
+                        <div class="price">₹ 1,500 / ₹ 2,000 </div>
+                    
+                    </div>
+                    <div class="price-card">
+                        <h3 style="text-align: center;">UG Students</h3>
+                        <p style="text-align: center; color: yellow;">(early/regular)</p>
+                        <div class="price">₹ 800 / ₹ 1,000 </div>
+                    
+                    </div>
+
+                    <div class="price-card">
+                        <h3>Non-presenting co-author // Attendee</h3>
+                        <p style="text-align: center; color: yellow;">(early/regular)</p>
+                        <div class="price">₹ 500 / ₹ 500   </div>
+                    
+                    </div>
+
+                </div>
+                <br>
+
+                <p style="font-style: italic;">Early registration: 20 June 2027. Final registration: 10 July 2027. Fees include conference participation, materials, refreshments/meals and applicable certificate. Publication charges, if any, will be notified seperately.</p>
+                <br><br>
+                <a
+  href="registration.html"
+  target="_blank"
+  rel="noopener noreferrer"
+  class="etims-reg-btn"
+>
+  Access Registration Portal
+</a>
+            </div>
+
+            
+        </section>
+<!--Review and Publications -->
+<section id="review" class="section-container">
+    <div class="container">
+        <div class="section-header">
+            <h2>Reviews and Publications</h2>
+            <div class="divider"></div>
+        </div>
+
+        <div class="review-showcase">
+            <div class="review-info">
+                <span class="review-badge">Peer Review &amp; Proceedings</span>
+                <h4>
+                    Manuscripts will undergo preliminary screening for relevance, originality and similarity, followed by independent peer review. The organizing committee is exploring publication arrangements with an established academic publisher. Proceedings outlet, indexing status, manuscript requirements and any charges will be announced only after formal confirmation.
+                </h4>
+                <div class="review-stages">
+                    <span>Preliminary Screening</span>
+                    <span>Independent Peer Review</span>
+                    <span>Formal Confirmation Pending</span>
+                </div>
+                <p class="review-note">
+                    Publisher and indexing are not yet confirmed; no publication or indexing guarantee is made.
+                </p>
+            </div>
+
+            <div class="review-media">
+                <img src="review.jpeg" alt="ETIMS 2027 Manuscript Review and Publications" />
+            </div>
+        </div>
+    </div>
+</section>
+
+             <!-- student volunteers -->
+<section id="volunteers" class="section-container">
+    <div class="container">
+        <div class="section-header">
+            <h2>Student Volunteers</h2>
+            <div class="divider"></div>
+        </div>
+
+        <p class="volunteer-subhead" style="color: yellow;">
+            Student volunteers drawn from every department will support key conference operations across ETIMS 2027.
+        </p>
+
+        <div class="volunteer-flashcards-grid">
+            <article class="volunteer-flashcard">
+                <div class="volunteer-card-media">
+                    <img src="helpdesk.png" alt="Registration and Help Desk" />
+                </div>
+                <div class="volunteer-card-footer">
+                    <span class="volunteer-card-title">Registration &amp; Help Desk</span>
+                </div>
+            </article>
+
+            <article class="volunteer-flashcard">
+                <div class="volunteer-card-media">
+                    <img src="hallManage.png" alt="Hall Management and Session Assistance" />
+                </div>
+                <div class="volunteer-card-footer">
+                    <span class="volunteer-card-title">Hall Management &amp; Session Assistance</span>
+                </div>
+            </article>
+
+            <article class="volunteer-flashcard">
+                <div class="volunteer-card-media">
+                    <img src="hospitality.png" alt="Guest Reception and Hospitality" />
+                </div>
+                <div class="volunteer-card-footer">
+                    <span class="volunteer-card-title">Guest Reception &amp; Hospitality</span>
+                </div>
+            </article>
+
+            <article class="volunteer-flashcard">
+                <div class="volunteer-card-media">
+                    <img src="publicity.png" alt="Publicity and Outreach" />
+                </div>
+                <div class="volunteer-card-footer">
+                    <span class="volunteer-card-title">Publicity &amp; Outreach</span>
+                </div>
+            </article>
+
+            <article class="volunteer-flashcard">
+                <div class="volunteer-card-media">
+                    <img src="photography.png" alt="Photography and Documentation" />
+                </div>
+                <div class="volunteer-card-footer">
+                    <span class="volunteer-card-title">Photography &amp; Documentation</span>
+                </div>
+            </article>
+
+            <article class="volunteer-flashcard">
+                <div class="volunteer-card-media">
+                    <img src="it.png" alt="Audio-Visual and IT Support" />
+                </div>
+                <div class="volunteer-card-footer">
+                    <span class="volunteer-card-title">Audio-Visual &amp; IT Support</span>
+                </div>
+            </article>
+        </div>
+    </div>
+</section>
+
+             <!-- sponsership -->
+
+<!-- sponsership -->
+<section id="sponser" class="section-container">
+    <div class="container">
+        <div class="section-header">
+            <h2>Sponserships</h2>
+            <div class="divider"></div>
+        </div>
+
+        <div class="sponser-showcase">
+            <div class="sponser-info">
+                <span class="sponser-badge">Industry &amp; Institutional Partners</span>
+                <h4>
+                    ETIMS 2027 invites sponsorship and participation from industries, PSUs, research organizations and professional bodies. Opportunities may include institutional visibility, exhibition stalls and souvenir advertisements.
+                </h4>
+                <div class="sponser-highlights">
+                    <span>Institutional Visibility</span>
+                    <span>Exhibition Stalls</span>
+                    <span>Souvenir Advertisements</span>
+                </div>
+                <p class="sponser-note">
+                    Sponsorship categories and benefits will be communicated separately.
+                </p>
+            </div>
+
+            <div class="sponser-media">
+                <img src="sponser.jpeg" alt="ETIMS 2027 Sponsorships and Exhibition Opportunities" />
+            </div>
+        </div>
+    </div>
+</section>
+
+        <!-- 9. Contact -->
+        <section id="contact" class="section-container bg-surface">
+            <div class="container">
+                <div class="section-header">
+                    <h2>Contact & Enquiries</h2>
+                    <div class="divider"></div>
+                </div>
+                <div class="contact-grid">
+                    <div class="contact-details">
+                        <h3>Get in Touch with Dr. Atif Hussain | Conference Convenor Assistant Professor, Civil Engineering, NSIT</h3> <br><br>
+                        <p>For any queries regarding ETIMS 2027:</p>
+                        <p>📧 <strong>Email:</strong> etims2027@nsiterp.in</p>
+                        <p>📞 <strong>Phone:</strong> +91 8340258426</p>
+                        <p>🏢 <strong>Website: </strong> <a href="https://nsit.in/">NSIT WEBSITE CLICK HERE</a> </p>
+                        <br>
+                        <p><h3>SCAN THE QR TO TELEPORT AT NSIT WEBSITE -> </h3></p>
+                    </div>
+                    <div class="inquiry-form-box">
+                        <img src="qr-code-nsit.jpeg" style="height: 300px; width: 300px;">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="site-footer">
+            <div class="container footer-flex">
+                <p>&copy; 2027 ETIMS | Netaji Subhas Institute of Technology (NSIT), Bihta, Patna. All rights reserved.</p>
+                <div class="footer-links">
+                    <a href="privacy.html">Privacy Policy</a>
+                    <a href="support.html">Support</a>
+                </div>
+            </div>
+        </footer>
+    </main>
+<script src="etims-chatbot.js"></script>
+    <!-- GSAP & Three.js Global CDN Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
+

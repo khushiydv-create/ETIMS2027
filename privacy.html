@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy | ETIMS 2027 — NSIT Patna</title>
+  <style>
+    :root {
+      --bg-dark: #0b161b;
+      --bg-gradient-end: #10242b;
+      --header-border: #1e333c;
+      --accent-teal: #14b8a6;
+      --accent-teal-dark: #0d9488;
+      --card-white: #ffffff;
+      --text-light: #f8fafc;
+      --text-muted-light: #94a3b8;
+      --text-dark: #1e293b;
+      --text-body-dark: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top right, var(--bg-gradient-end), var(--bg-dark) 65%);
+      color: var(--text-light);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Navigation Bar */
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 40px;
+      border-bottom: 1px solid var(--header-border);
+      background-color: rgba(11, 22, 27, 0.85);
+      backdrop-filter: blur(8px);
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      font-size: 1.05rem;
+      color: #ffffff;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #14b8a6, #0f766e);
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .back-btn {
+      color: #2dd4bf;
+      text-decoration: none;
+      border: 1px solid #2dd4bf;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      transition: all 0.2s ease;
+    }
+
+    .back-btn:hover {
+      background-color: #2dd4bf;
+      color: #091318;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 20px;
+    }
+
+    .nav-links a {
+      color: var(--text-muted-light);
+      text-decoration: none;
+      font-size: 0.9rem;
+      transition: color 0.2s;
+    }
+
+    .nav-links a:hover {
+      color: #ffffff;
+    }
+
+    /* Main Content Container */
+    .main-container {
+      max-width: 860px;
+      width: 100%;
+      margin: 44px auto;
+      padding: 0 20px;
+      flex: 1;
+    }
+
+    .page-header {
+      margin-bottom: 28px;
+    }
+
+    .page-header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .page-header p {
+      font-size: 0.92rem;
+      color: var(--text-muted-light);
+    }
+
+    /* White Inner Card Box */
+    .white-policy-card {
+      background-color: var(--card-white);
+      color: var(--text-dark);
+      border-radius: 16px;
+      padding: 40px 44px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .intro-text {
+      font-size: 0.96rem;
+      color: var(--text-body-dark);
+      line-height: 1.65;
+      margin-bottom: 30px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .policy-section {
+      margin-bottom: 28px;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 12px;
+    }
+
+    .section-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background-color: #f0fdfa;
+      color: var(--accent-teal-dark);
+      font-size: 0.95rem;
+      border: 1px solid #ccfbf1;
+    }
+
+    .policy-list {
+      padding-left: 38px;
+      list-style-type: disc;
+    }
+
+    .policy-list li {
+      font-size: 0.94rem;
+      color: var(--text-body-dark);
+      line-height: 1.65;
+      margin-bottom: 6px;
+    }
+
+    /* Important Notice Callout inside White Card */
+    .important-box {
+      margin-top: 32px;
+      background-color: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-left: 4px solid var(--accent-teal-dark);
+      border-radius: 8px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: #134e4a;
+      line-height: 1.55;
+    }
+
+    .important-badge {
+      font-weight: 700;
+      color: #0f766e;
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 24px 20px;
+      border-top: 1px solid var(--header-border);
+      background-color: #081014;
+      font-size: 0.85rem;
+      color: var(--text-muted-light);
+    }
+
+    .footer-links {
+      margin-top: 8px;
+    }
+
+    .footer-links a {
+      color: var(--text-muted-light);
+      text-decoration: none;
+      margin: 0 10px;
+      transition: color 0.2s;
+    }
+
+    .footer-links a:hover {
+      color: #2dd4bf;
+    }
+
+    @media (max-width: 640px) {
+      .navbar {
+        padding: 14px 20px;
+      }
+      .white-policy-card {
+        padding: 26px 22px;
+      }
+      .policy-list {
+        padding-left: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar">
+    <div class="brand">
+      <span>ETIMS 2027 — NSIT Patna</span>
+    </div>
+    <div class="nav-actions">
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="support.html">Support</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-container">
+    <div class="page-header">
+      <h1>Privacy Policy</h1>
+      <p>Last Updated: December 2026 | National Conference on Emerging Technologies, Innovation & Multidisciplinary Studies</p>
+    </div>
+
+    <!-- White Inner Box -->
+    <div class="white-policy-card">
+      <p class="intro-text">
+        This Privacy Policy outlines how ETIMS 2027 (Netaji Subhas Institute of Technology, Patna) collects, uses, stores, and protects the personal information provided by conference participants, authors, and attendees.
+      </p>
+
+      <!-- Section 01 -->
+      <section class="policy-section">
+        <h2 class="section-heading">
+          <span class="section-icon">📋</span>
+          01. Information We Collect
+        </h2>
+        <ul class="policy-list">
+          <li>Full name, phone number, and participant role.</li>
+          <li>Contact details, including your primary email address.</li>
+          <li>Institutional affiliation, department, and mailing address.</li>
+          <li>Paper ID, manuscript title, and submission details.</li>
+          <li>Payment transaction references (UTR / Payment ID) and uploaded payment receipts.</li>
+        </ul>
+      </section>
+
+      <!-- Section 02 -->
+      <section class="policy-section">
+        <h2 class="section-heading">
+          <span class="section-icon">👥</span>
+          02. How We Use Your Data
+        </h2>
+        <ul class="policy-list">
+          <li>Processing and verifying your conference registration and fee payment.</li>
+          <li>Managing peer-review schedules and technical session assignments.</li>
+          <li>Sending official event notifications, schedules, and portal updates.</li>
+          <li>Generating and issuing participation and paper presentation certificates.</li>
+        </ul>
+      </section>
+
+      <!-- Section 03 -->
+      <section class="policy-section">
+        <h2 class="section-heading">
+          <span class="section-icon">🔒</span>
+          03. Data & Payment Security
+        </h2>
+        <ul class="policy-list">
+          <li>Secure payment processing via authorized UPI/card payment gateways.</li>
+          <li>Strict administrative access controls to protect uploaded documents and records.</li>
+          <li>No commercial selling, renting, or sharing of participant data with third parties.</li>
+        </ul>
+      </section>
+
+      <!-- Section 04 -->
+      <section class="policy-section">
+        <h2 class="section-heading">
+          <span class="section-icon">🍪</span>
+          04. Cookies & Usage Policy
+        </h2>
+        <ul class="policy-list">
+          <li>Essential session handling to keep your registration progress active.</li>
+          <li>Basic performance metrics to ensure smooth portal accessibility across devices.</li>
+        </ul>
+      </section>
+
+      <!-- Section 05 -->
+      <section class="policy-section">
+        <h2 class="section-heading">
+          <span class="section-icon">✉️</span>
+          05. Contact & Data Requests
+        </h2>
+        <ul class="policy-list">
+          <li><strong>Official Email:</strong> etims2027@nsiterp.in</li>
+          <li><strong>Phone:</strong> +91 8340258426</li>
+          <li><strong>Address:</strong> Netaji Subhas Institute of Technology (NSIT), Amhara, Bihta, Patna, Bihar – 801118</li>
+        </ul>
+      </section>
+
+      <!-- Important Notice Callout -->
+      <div class="important-box">
+        <div>
+          <span class="important-badge">ⓘ Important:</span> We do not store sensitive payment credentials such as card numbers, CVV, or UPI PINs. All online transactions are securely routed through PCI-DSS compliant channels.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <p>© 2027 ETIMS Conference — Netaji Subhas Institute of Technology, Patna</p>
+    <div class="footer-links">
+      <a href="privacy.html">Privacy Policy</a> |
+      <a href="support.html">Support</a>
+    </div>
+  </footer>
+
+</body>
+</html>

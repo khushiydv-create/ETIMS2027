@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ETIMS 2027 — Control & Registry Console</title>
+  <style>
+    :root {
+      --bg-deep: #060b14;
+      --bg-grad: radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.14), transparent 42%),
+                 radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.10), transparent 45%),
+                 radial-gradient(circle at 50% 95%, rgba(244, 63, 94, 0.08), transparent 50%),
+                 #060b14;
+      --glass: rgba(13, 23, 42, 0.62);
+      --glass-hover: rgba(18, 32, 58, 0.78);
+      --glass-head: rgba(19, 36, 66, 0.85);
+      --border-glow: rgba(125, 211, 252, 0.24);
+      --border-bright: rgba(125, 211, 252, 0.55);
+      --sky: #7dd3fc;
+      --sky-strong: #38bdf8;
+      --green: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.16);
+      --green-border: rgba(52, 211, 153, 0.45);
+      --red: #fb7185;
+      --red-bg: rgba(244, 63, 94, 0.16);
+      --red-border: rgba(251, 113, 133, 0.45);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-grad);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      line-height: 1.5;
+      padding: 28px 18px 64px;
+    }
+
+    .shell {
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    .glass-card {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glow);
+      border-radius: 14px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(56, 189, 248, 0.08);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease, background 0.25s ease;
+    }
+
+    .glass-card:hover {
+      border-color: var(--border-bright);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 28px rgba(56, 189, 248, 0.18);
+    }
+
+    /* Header */
+    .header-card {
+      padding: 22px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    .kicker {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--sky);
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    }
+
+    h1 {
+      margin: 4px 0;
+      font-size: clamp(1.45rem, 2.6vw, 2rem);
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    input,
+    select {
+      background: rgba(8, 15, 29, 0.75);
+      color: var(--text);
+      border: 1px solid var(--border-glow);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--sky-strong);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+    }
+
+    button {
+      cursor: pointer;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      transition: transform 0.18s ease, box-shadow 0.22s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .btn-sky {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--sky);
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.14);
+    }
+
+    .btn-sky:hover {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--sky-strong);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.35);
+    }
+
+    .btn-green {
+      background: var(--green-bg);
+      color: var(--green);
+      border-color: var(--green-border);
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    .btn-green:hover {
+      background: rgba(16, 185, 129, 0.3);
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.38);
+    }
+
+    .btn-red {
+      background: var(--red-bg);
+      color: var(--red);
+      border-color: var(--red-border);
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    .btn-red:hover {
+      background: rgba(244, 63, 94, 0.28);
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.38);
+    }
+
+    .btn-wipe-all {
+      background: rgba(244, 63, 94, 0.2);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.55);
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.16);
+    }
+
+    .btn-wipe-all:hover {
+      background: rgba(244, 63, 94, 0.36);
+      color: #ffffff;
+      box-shadow: 0 0 24px rgba(244, 63, 94, 0.45);
+    }
+
+    .banner-msg {
+      margin-bottom: 18px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(13, 23, 42, 0.5);
+      border: 1px solid rgba(125, 211, 252, 0.16);
+      color: var(--sky);
+      font-size: 0.88rem;
+    }
+
+    /* Stats Strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 960px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .stat-box {
+      padding: 16px 18px;
+    }
+
+    .stat-box:hover {
+      transform: translateY(-3px);
+      background: var(--glass-hover);
+    }
+
+    .stat-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .stat-val {
+      font-size: 1.55rem;
+      font-weight: 700;
+      margin-top: 6px;
+      color: var(--sky);
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+    }
+
+    .stat-val.c-green {
+      color: var(--green);
+      text-shadow: 0 0 14px rgba(52, 211, 153, 0.3);
+    }
+
+    .stat-val.c-red {
+      color: var(--red);
+      text-shadow: 0 0 14px rgba(251, 113, 133, 0.3);
+    }
+
+    /* Section Card */
+    .section-card {
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .section-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      color: var(--sky);
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .filter-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid rgba(125, 211, 252, 0.16);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th {
+      background: var(--glass-head);
+      color: var(--sky);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-glow);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(125, 211, 252, 0.1);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      transition: background 0.18s ease;
+    }
+
+    tbody tr:hover {
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .code-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+    }
+
+    .muted-sub {
+      display: block;
+      color: var(--muted);
+      font-size: 0.76rem;
+      margin-top: 2px;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .pill-VERIFIED {
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid var(--green-border);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.22);
+    }
+
+    .pill-REJECTED_UNPAID {
+      background: var(--red-bg);
+      color: var(--red);
+      border: 1px solid var(--red-border);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.22);
+    }
+
+    .pill-AWAITING_PAYMENT_VERIFICATION {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="glass-card header-card">
+      <div>
+        <div class="kicker">ETIMS 2027 • NSIT Bihta, Patna</div>
+        <h1>Database &amp; Payment Verification Console</h1>
+        <p class="sub">Search, filter, approve, reject, or delete entries directly in <code>etims2027.db</code>.</p>
+      </div>
+
+      <div class="controls-row">
+        <input type="password" id="adminKeyInput" value="etims2027admin" placeholder="Admin Secret Key" />
+        <button type="button" class="btn-sky" id="loadDbBtn">Refresh Database</button>
+        <button type="button" class="btn-sky" id="exportCsvBtn">Export CSV</button>
+        <button type="button" class="btn-wipe-all" id="deleteAllBtn">Delete All Database Entries</button>
+      </div>
+    </header>
+
+    <div id="adminMsg" class="banner-msg">Ready. Click "Refresh Database" to view entries from etims2027.db.</div>
+
+    <section class="stats-grid">
+      <div class="glass-card stat-box">
+        <div class="stat-label">Total Registrations</div>
+        <div class="stat-val" id="statTotal">0</div>
+      </div>
+      <div class="glass-card stat-box">
+        <div class="stat-label">Awaiting UTR Check</div>
+        <div class="stat-val" id="statPending">0</div>
+      </div>
+      <div class="glass-card stat-box">
+        <div class="stat-label">Verified Paid</div>
+        <div class="stat-val c-green" id="statVerified">0</div>
+      </div>
+      <div class="glass-card stat-box">
+        <div class="stat-label">Rejected / Unpaid</div>
+        <div class="stat-val c-red" id="statRejected">0</div>
+      </div>
+      <div class="glass-card stat-box">
+        <div class="stat-label">Verified Amount</div>
+        <div class="stat-val c-green" id="statRevenue">₹0</div>
+      </div>
+    </section>
+
+    <section class="glass-card section-card">
+      <div class="section-top">
+        <h2>Registrations &amp; Payments</h2>
+      </div>
+
+      <div class="filter-grid">
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Search name, email, UTR, PAY-REF, Reg ID, or Paper ID..."
+        />
+        <select id="statusFilter">
+          <option value="ALL">All Statuses</option>
+          <option value="AWAITING_PAYMENT_VERIFICATION">Awaiting Payment Verification</option>
+          <option value="VERIFIED">Verified</option>
+          <option value="REJECTED_UNPAID">Rejected (Unpaid)</option>
+        </select>
+        <select id="categoryFilter">
+          <option value="ALL">All Categories</option>
+          <option value="FACULTY">Faculty</option>
+          <option value="INDUSTRY">Industry</option>
+          <option value="SCHOLAR_PG">Scholar / PG</option>
+          <option value="UG_STUDENT">UG Student</option>
+          <option value="ATTENDEE">Attendee</option>
+          <option value="TEST_1RS">Test ₹1</option>
+        </select>
+        <select id="sortSelect">
+          <option value="NEWEST">Sort: Newest First</option>
+          <option value="OLDEST">Sort: Oldest First</option>
+          <option value="AMOUNT_HIGH">Sort: Highest Fee</option>
+          <option value="NAME_AZ">Sort: Name A–Z</option>
+        </select>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Tracking ID</th>
+              <th>Official Reg ID</th>
+              <th>Participant</th>
+              <th>Category &amp; Fee</th>
+              <th>Paper ID</th>
+              <th>UTR / Ref</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="regTableBody">
+            <tr><td colspan="8" style="color: var(--muted);">Click "Refresh Database" to load registrations.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="glass-card section-card">
+      <div class="section-top">
+        <h2>Paper Submissions</h2>
+        <input
+          type="text"
+          id="subSearchInput"
+          placeholder="Search Paper ID, author, title, or track..."
+          style="min-width: 260px;"
+        />
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Paper ID</th>
+              <th>Author</th>
+              <th>Paper Title</th>
+              <th>Track</th>
+              <th>Uploaded File</th>
+              <th>Submitted At</th>
+              <th>Delete</th>
+            </tr>
+          </thead>
+          <tbody id="subTableBody">
+            <tr><td colspan="6" style="color: var(--muted);">Click "Refresh Database" to load submissions.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="committeeQueriesSection" style="margin-top: 28px; padding: 20px; border-radius: 14px; border: 1px solid rgba(56, 189, 248, 0.3); background: rgba(10, 18, 36, 0.85);">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
+    <div>
+      <h2 style="margin: 0; font-size: 1.15rem; color: #38bdf8;">Committee Queries (Conveners &amp; Student Committee)</h2>
+      <small style="color: #94a3b8;">Escalated chatbot questions stored in etims_chatbot.db</small>
+    </div>
+    <button type="button" id="refreshQueriesBtn" style="padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(2, 132, 199, 0.25); color: #e0f2fe; font-weight: 600; cursor: pointer;">
+      Refresh Queries
+    </button>
+
+    <button type="button" id="clearResolvedBtn" style="padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(251, 113, 133, 0.5); background: rgba(244, 63, 94, 0.18); color: #fda4af; font-weight: 600; cursor: pointer;">
+      Clear Resolved
+    </button>
+  </div>
+
+  <div id="committeeQueriesList" style="display: flex; flex-direction: column; gap: 12px;">
+    <p style="color: #94a3b8; margin: 0;">Unlock admin access to load committee queries.</p>
+  </div>
+</section>
+  </div>
+
+  <script>
+    // const API_BASE = "http://localhost:5000";
+    const API_BASE = window.location.origin.startsWith("http")
+  ? window.location.origin
+  : "http://localhost:5000";
+    let allRegistrations = [];
+    let allSubmissions = [];
+
+    function getAdminHeaders(withJson = false) {
+      const headers = {
+        "x-admin-key": document.getElementById("adminKeyInput").value.trim()
+      };
+      if (withJson) headers["Content-Type"] = "application/json";
+      return headers;
+    }
+
+    function updateStats() {
+      const pending = allRegistrations.filter(r => r.payment_status === "AWAITING_PAYMENT_VERIFICATION").length;
+      const verifiedRows = allRegistrations.filter(r => r.payment_status === "VERIFIED");
+      const rejected = allRegistrations.filter(r => r.payment_status === "REJECTED_UNPAID").length;
+      const totalInr = verifiedRows.reduce((sum, r) => sum + Number(r.amount_inr || 0), 0);
+
+      document.getElementById("statTotal").textContent = allRegistrations.length;
+      document.getElementById("statPending").textContent = pending;
+      document.getElementById("statVerified").textContent = verifiedRows.length;
+      document.getElementById("statRejected").textContent = rejected;
+      document.getElementById("statRevenue").textContent = `₹${totalInr.toLocaleString("en-IN")}`;
+    }
+
+    function getFilteredRegistrations() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const status = document.getElementById("statusFilter").value;
+      const category = document.getElementById("categoryFilter").value;
+      const sortBy = document.getElementById("sortSelect").value;
+
+      const list = allRegistrations.filter((r) => {
+        if (status !== "ALL" && r.payment_status !== status) return false;
+        if (category !== "ALL" && r.category_id !== category) return false;
+        if (!q) return true;
+
+        const blob = [
+          r.temp_ref_code,
+          r.registration_code,
+          r.full_name,
+          r.email,
+          r.phone,
+          r.payment_ref,
+          r.submission_code,
+          r.institution
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        return blob.includes(q);
+      });
+
+      list.sort((a, b) => {
+        if (sortBy === "OLDEST") return a.id - b.id;
+        if (sortBy === "AMOUNT_HIGH") return Number(b.amount_inr) - Number(a.amount_inr);
+        if (sortBy === "NAME_AZ") return a.full_name.localeCompare(b.full_name);
+        return b.id - a.id;
+      });
+
+      return list;
+    }
+
+    function renderRegistrations() {
+      const rows = getFilteredRegistrations();
+      const body = document.getElementById("regTableBody");
+
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="8" style="color: var(--muted);">No registration entries match current filters.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = rows.map((r) => `
+        <tr>
+          <td><span class="code-tag">${r.temp_ref_code}</span></td>
+          <td>${r.registration_code ? `<span class="code-tag" style="color:var(--green);border-color:var(--green-border);background:var(--green-bg);">${r.registration_code}</span>` : `<span style="color:var(--muted);">Not Issued</span>`}</td>
+          <td>
+            <strong>${r.full_name}</strong>
+            <span class="muted-sub">${r.email} • ${r.phone}</span>
+          </td>
+          <td>
+            ${r.category_id} — <strong>₹${Number(r.amount_inr).toLocaleString("en-IN")}</strong>
+            <span class="muted-sub">${r.fee_tier}</span>
+          </td>
+          <td>${r.submission_code ? `<span class="code-tag">${r.submission_code}</span>` : `<span style="color:var(--muted);">—</span>`}</td>
+          <td><span class="code-tag">${r.payment_ref}</span></td>
+          <td><span class="status-pill pill-${r.payment_status}">${r.payment_status.replaceAll("_", " ")}</span></td>
+          <td>
+            <div class="btn-group">
+              <button type="button" class="btn-green" onclick="verifyReg('${r.temp_ref_code}')">Verify</button>
+              <button type="button" class="btn-red" onclick="rejectReg('${r.temp_ref_code}')">Reject</button>
+              <button type="button" class="btn-red" onclick="deleteRegistration('${r.temp_ref_code}')">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    // submission:
+    function downloadSubmissionFile(code) {
+      const key = document.getElementById("adminKeyInput").value.trim();
+      if (!key) {
+        alert("Enter your admin secret key first.");
+        return;
+      }
+      const url = `${API_BASE}/api/admin/submissions/${encodeURIComponent(code)}/file?key=${encodeURIComponent(key)}`;
+      window.open(url, "_blank", "noopener");
+    }
+
+    function renderSubmissions() {
+      const q = document.getElementById("subSearchInput").value.trim().toLowerCase();
+      const rows = allSubmissions.filter((s) => {
+        if (!q) return true;
+        return [s.submission_code, s.author_name, s.email, s.paper_title, s.track, s.file_original_name]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      });
+
+      const body = document.getElementById("subTableBody");
+      if (!rows.length) {
+        body.innerHTML = `<tr><td colspan="6" style="color: var(--muted);">No paper submissions found.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = rows.map((s) => `
+        <tr>
+          <td><span class="code-tag">${s.submission_code}</span></td>
+          <td>
+            <strong>${s.author_name}</strong>
+            <span class="muted-sub">${s.email}</span>
+          </td>
+          <td style="white-space: normal; max-width: 380px;">${s.paper_title}</td>
+          <td>${s.track || "—"}</td>
+          <td>
+            ${
+              s.file_original_name
+                ? `<a href="#" onclick="downloadSubmissionFile('${s.submission_code}'); return false;" style="color: var(--sky); text-decoration: underline;">${s.file_original_name}</a>`
+                : `<span style="color: var(--muted);">No file</span>`
+            }
+          </td>
+          <td><span class="muted-sub" style="margin:0;">${s.created_at}</span></td>
+          <td>
+            <button type="button" class="btn-red" onclick="deleteSubmission('${s.submission_code}')">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadDatabase() {
+      const msg = document.getElementById("adminMsg");
+      msg.style.color = "var(--sky)";
+      msg.textContent = "Syncing records from etims2027.db...";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/overview`, {
+          headers: getAdminHeaders(false)
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          msg.style.color = "var(--red)";
+          msg.textContent = data.error;
+          return;
+        }
+
+        allRegistrations = data.registrations || [];
+        allSubmissions = data.submissions || [];
+        updateStats();
+        renderRegistrations();
+        renderSubmissions();
+        loadCommitteeQueries(document.getElementById("adminKeyInput").value.trim());
+
+        msg.style.color = "var(--green)";
+        msg.textContent = `Loaded ${allRegistrations.length} registrations and ${allSubmissions.length} paper submissions.`;
+      } catch {
+        msg.style.color = "var(--red)";
+        msg.textContent = "Cannot connect to backend on http://localhost:5000.";
+      }
+    }
+
+    async function verifyReg(tempRef) {
+      const res = await fetch(`${API_BASE}/api/admin/registrations/${encodeURIComponent(tempRef)}/verify`, {
+        method: "POST",
+        headers: getAdminHeaders(false)
+      });
+      const data = await res.json();
+      alert(data.ok ? `Verified! Issued ${data.registration.registration_code} and emailed user.` : data.error);
+      loadDatabase();
+    }
+
+    async function rejectReg(tempRef) {
+      const reason = prompt("Reason shown to user:", "Payment not received in bank account for this UTR.");
+      if (reason === null) return;
+
+      const res = await fetch(`${API_BASE}/api/admin/registrations/${encodeURIComponent(tempRef)}/reject`, {
+        method: "POST",
+        headers: getAdminHeaders(true),
+        body: JSON.stringify({ reason })
+      });
+      const data = await res.json();
+      alert(data.ok ? "Rejected as unpaid and emailed user." : data.error);
+      loadDatabase();
+    }
+
+    async function deleteRegistration(tempRef) {
+      if (!confirm(`Permanently delete registration ${tempRef} from etims2027.db?`)) return;
+
+      const res = await fetch(`${API_BASE}/api/admin/registrations/${encodeURIComponent(tempRef)}`, {
+        method: "DELETE",
+        headers: getAdminHeaders(false)
+      });
+      const data = await res.json();
+      alert(data.ok ? `Deleted ${tempRef} from database.` : data.error);
+      loadDatabase();
+    }
+
+    async function deleteSubmission(code) {
+      if (!confirm(`Permanently delete paper submission ${code} from etims2027.db?`)) return;
+
+      const res = await fetch(`${API_BASE}/api/admin/submissions/${encodeURIComponent(code)}`, {
+        method: "DELETE",
+        headers: getAdminHeaders(false)
+      });
+      const data = await res.json();
+      alert(data.ok ? `Deleted submission ${code} from database.` : data.error);
+      loadDatabase();
+    }
+
+    async function deleteAllDatabaseEntries() {
+      const confirmed = confirm(
+        "WARNING: This will permanently delete ALL registrations and ALL paper submissions from etims2027.db. Continue?"
+      );
+      if (!confirmed) return;
+
+      const res = await fetch(`${API_BASE}/api/admin/database/clear`, {
+        method: "DELETE",
+        headers: getAdminHeaders(false)
+      });
+      const data = await res.json();
+      alert(data.ok ? data.message : data.error);
+      loadDatabase();
+    }
+
+    function exportFilteredCsv() {
+      const rows = getFilteredRegistrations();
+      if (!rows.length) {
+        alert("No rows to export.");
+        return;
+      }
+      const headers = [
+        "Tracking_ID", "Official_Reg_ID", "Full_Name", "Email", "Phone",
+        "Institution", "Department", "Designation", "Category", "Fee_Tier",
+        "Amount_INR", "Paper_Submitted", "Paper_ID", "UTR_Ref", "Status", "Created_At"
+      ];
+      const csvLines = [headers.join(",")];
+      rows.forEach((r) => {
+        const vals = [
+          r.temp_ref_code, r.registration_code || "", r.full_name, r.email, r.phone,
+          r.institution, r.department, r.designation, r.category_id, r.fee_tier,
+          r.amount_inr, r.has_submitted_paper, r.submission_code || "", r.payment_ref,
+          r.payment_status, r.created_at
+        ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
+        csvLines.push(vals.join(","));
+      });
+
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ETIMS2027_Registrations_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("loadDbBtn").addEventListener("click", loadDatabase);
+    document.getElementById("exportCsvBtn").addEventListener("click", exportFilteredCsv);
+    document.getElementById("deleteAllBtn").addEventListener("click", deleteAllDatabaseEntries);
+    document.getElementById("searchInput").addEventListener("input", renderRegistrations);
+    document.getElementById("statusFilter").addEventListener("change", renderRegistrations);
+    document.getElementById("categoryFilter").addEventListener("change", renderRegistrations);
+    document.getElementById("sortSelect").addEventListener("change", renderRegistrations);
+    document.getElementById("subSearchInput").addEventListener("input", renderSubmissions);
+
+    // const ADMIN_API_BASE = "http://localhost:5000";
+    const ADMIN_API_BASE = API_BASE;
+let activeAdminKey = "";
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function loadCommitteeQueries(adminKey) {
+  if (adminKey) {
+    activeAdminKey = String(adminKey).trim();
+    sessionStorage.setItem("etims_admin_key", activeAdminKey);
+  } else if (!activeAdminKey) {
+    activeAdminKey = String(sessionStorage.getItem("etims_admin_key") || "").trim();
+  }
+
+  const listEl = document.getElementById("committeeQueriesList");
+  if (!listEl) return;
+
+  if (!activeAdminKey) {
+    listEl.innerHTML = `<p style="color: #94a3b8; margin: 0;">Unlock admin access to load committee queries.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = `<p style="color: #94a3b8; margin: 0;">Loading queries...</p>`;
+
+  try {
+    const res = await fetch(`${ADMIN_API_BASE}/api/admin/queries`, {
+      headers: { "x-admin-key": activeAdminKey }
+    });
+    const data = await res.json();
+
+    if (!data.ok) {
+      listEl.innerHTML = `<p style="color: #f87171; margin: 0;">${escapeHtml(data.error || "Failed to load queries.")}</p>`;
+      return;
+    }
+
+    if (!Array.isArray(data.queries) || data.queries.length === 0) {
+      listEl.innerHTML = `<p style="color: #94a3b8; margin: 0;">No escalated committee queries yet.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = data.queries
+      .map((q) => {
+        const isResolved = q.status === "RESOLVED";
+        const badgeColor = isResolved ? "#34d399" : "#fbbf24";
+        return `
+          <div style="padding: 14px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.25); background: rgba(15, 23, 42, 0.9);">
+            <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;">
+              <strong style="color: #38bdf8;">${escapeHtml(q.ticket_code)} — ${escapeHtml(q.target_team)}</strong>
+              <span style="font-size: 0.78rem; font-weight: 700; color: ${badgeColor};">${escapeHtml(q.status)}</span>
+            </div>
+            <div style="font-size: 0.84rem; color: #cbd5e1; margin-bottom: 6px;">
+              <strong>From:</strong> ${escapeHtml(q.sender_name)} (${escapeHtml(q.sender_email)})
+            </div>
+            <div style="font-size: 0.9rem; color: #f8fafc; margin-bottom: 10px;">
+              <strong>Question:</strong> ${escapeHtml(q.question)}
+            </div>
+            ${
+              isResolved && q.admin_reply
+                ? `<div style="padding: 8px 10px; border-radius: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); color: #a7f3d0; font-size: 0.84rem;">
+                     <strong>Reply:</strong> ${escapeHtml(q.admin_reply)}
+                   </div>`
+                : `<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                     <input type="text" id="replyInput-${q.id}" placeholder="Write reply / resolution note..." style="flex: 1; min-width: 220px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(2, 6, 23, 0.9); color: #f8fafc; font-size: 0.84rem;" />
+                     <button type="button" onclick="resolveCommitteeQuery(${q.id})" style="padding: 8px 14px; border-radius: 8px; border: none; background: #38bdf8; color: #04101f; font-weight: 700; font-size: 0.84rem; cursor: pointer;">
+                       Mark Resolved
+                     </button>
+                   </div>`
+            }
+          </div>
+        `;
+      })
+      .join("");
+  } catch {
+    listEl.innerHTML = `<p style="color: #f87171; margin: 0;">Could not reach backend on ${ADMIN_API_BASE}.</p>`;
+  }
+}
+
+window.resolveCommitteeQuery = async function (queryId) {
+  const input = document.getElementById(`replyInput-${queryId}`);
+  const adminReply = input ? input.value.trim() : "";
+  if (!adminReply) {
+    alert("Please enter a reply before marking as resolved.");
+    return;
+  }
+
+  try {
+    const res = await fetch(`${ADMIN_API_BASE}/api/admin/queries/${queryId}/resolve`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-key": activeAdminKey
+      },
+      body: JSON.stringify({ adminReply })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      alert(data.error || "Could not resolve query.");
+      return;
+    }
+    if (data.emailSent) {
+      alert("Resolved and reply email sent to the user!");
+    } else {
+      alert(`Marked RESOLVED in database, but email was NOT sent: ${data.emailError || "Check SMTP in .env"}`);
+    }
+    loadCommitteeQueries(activeAdminKey);
+  } catch {
+    alert("Failed to connect to backend server.");
+  }
+};
+
+document.getElementById("refreshQueriesBtn")?.addEventListener("click", () => {
+  const key = document.getElementById("adminKeyInput")?.value.trim() || activeAdminKey;
+  loadCommitteeQueries(key);
+});
+
+document.getElementById("clearResolvedBtn")?.addEventListener("click", async () => {
+  const key = document.getElementById("adminKeyInput")?.value.trim() || activeAdminKey;
+  if (!key) {
+    alert("Enter your admin secret key first.");
+    return;
+  }
+  if (!confirm("Delete all RESOLVED committee queries from etims_chatbot.db?")) return;
+
+  try {
+    const res = await fetch(`${ADMIN_API_BASE}/api/admin/queries/resolved`, {
+      method: "DELETE",
+      headers: { "x-admin-key": key }
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      alert(data.error || "Could not clear resolved queries.");
+      return;
+    }
+    alert(`Deleted ${data.deletedCount} resolved query(ies).`);
+    loadCommitteeQueries(key);
+  } catch {
+    alert("Failed to connect to backend server.");
+  }
+});
+
+const savedAdminKey = sessionStorage.getItem("etims_admin_key");
+if (savedAdminKey) {
+  loadCommitteeQueries(savedAdminKey);
+}
+  </script>
+</body>
+</html>
