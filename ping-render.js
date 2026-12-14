@@ -13,7 +13,7 @@ const REQUEST_TIMEOUT_MS = 20_000;
 
 function parseArgs(argv) {
   const args = argv.slice(2);
-  let rawUrl = process.env.RENDER_URL || "";
+  let rawUrl = process.env.RENDER_URL || "https://etims2027-m8v0.onrender.com";
   let openBrowser = true;
   let runOnce = false;
 

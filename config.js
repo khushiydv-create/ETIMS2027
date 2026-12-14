@@ -1,7 +1,7 @@
 // Set BACKEND_URL to your deployed Render backend URL (no trailing slash) before deploying to Vercel.
 // Example: "https://etims-2027-api.onrender.com"
 window.ETIMS_CONFIG = {
-  BACKEND_URL: "https://YOUR-RENDER-APP.onrender.com"
+  BACKEND_URL: "https://etims2027-m8v0.onrender.com"
 };
 
 window.getEtimsApiBase = function () {
